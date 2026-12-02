@@ -6,7 +6,7 @@ const T = {
     sub: "Type a disease or enter symptoms and vitals. Repurposer ranks approved and clinical-stage drugs by how strongly their targets link to the disease, and shows the evidence behind every lead.",
     tabDisease: "Search a disease", tabSymptoms: "Check symptoms", go: "Find drugs",
     ph: "Try: breast cancer, type 2 diabetes, السكري…", inc: "Also show drugs already tested for this disease",
-    ageL: "Age", sexL: "Sex", male: "Male", female: "Female", tempL: "Temperature", bpL: "Blood pressure (sys / dia)",
+    ageL: "Age", sexL: "Sex", male: "Male", female: "Female", pregL: "Pregnant", tempL: "Temperature", bpL: "Blood pressure (sys / dia)",
     hrL: "Heart rate", spo2L: "Oxygen saturation", rrL: "Breathing rate", gluL: "Blood sugar", wtL: "Weight", htL: "Height", durL: "Symptoms for",
     symL: "Symptoms (tap all that apply)", chronicL: "Chronic conditions", medsL: "Current medications", allergyL: "Allergies",
     tagsHint: "Type and press Enter to add. Use generic drug names (for example warfarin, ibuprofen) so labels can be checked.",
@@ -28,7 +28,10 @@ const T = {
     possible: "Possible conditions", eduNote: "Educational only. This is a rule-based match between your symptoms and typical symptom lists. It is not a diagnosis and many conditions look alike.",
     match: { strong: "Strong overlap", moderate: "Moderate overlap", weak: "Weak overlap" },
     matched: "Matches", noCond: "Nothing in the built-in list matched well. That does not mean nothing is wrong.",
-    childNote: "Vital sign thresholds here are for adults, so for children only temperature and oxygen were checked.",
+    childNote: "For children under 12 the heart-rate and breathing ranges are child ranges. Blood pressure, sugar and the rest use adult cut-offs.",
+    pregNote: "You said you are pregnant. These leads are not checked for pregnancy safety and some drugs are harmful in pregnancy. Ask a doctor or pharmacist before taking anything.",
+    noteProc: "Procedure-only drug", noteArea: "Other disease area", noteCancer: "Cancer chemotherapy",
+    noteHint: { procedure: "Used around procedures (numbing, sedation, imaging) rather than as ongoing treatment, so it is ranked much lower.", other_area: "Its approved uses are in a different disease area, so it is ranked lower.", cancer_drug: "A cancer chemotherapy drug, ranked much lower for a disease that is not cancer." },
     lbl: { allergy: "Allergy warning", interaction: "Possible interaction", contraindication: "Label contraindication", duplicate: "Already taking" },
     labelOk: "Checked against the FDA label: no mention of your medications or allergies. This is text matching, not a guarantee.",
     labelNo: "No FDA label found for this name, so medications and allergies were not checked.",
@@ -52,7 +55,7 @@ const T = {
     sub: "اكتب اسم مرض أو أدخل الأعراض والعلامات الحيوية. يرتب Repurposer الأدوية المعتمدة وتحت التجارب حسب قوة ارتباط أهدافها بالمرض، ويعرض الدليل وراء كل فكرة.",
     tabDisease: "ابحث عن مرض", tabSymptoms: "افحص الأعراض", go: "ابحث عن أدوية",
     ph: "جرّب: سرطان الثدي، السكري، Asthma…", inc: "اعرض أيضاً الأدوية التي سبق اختبارها لهذا المرض",
-    ageL: "العمر", sexL: "النوع", male: "ذكر", female: "أنثى", tempL: "الحرارة", bpL: "ضغط الدم (انقباضي / انبساطي)",
+    ageL: "العمر", sexL: "النوع", male: "ذكر", female: "أنثى", pregL: "حامل", tempL: "الحرارة", bpL: "ضغط الدم (انقباضي / انبساطي)",
     hrL: "ضربات القلب", spo2L: "تشبع الأكسجين", rrL: "معدل التنفس", gluL: "سكر الدم", wtL: "الوزن", htL: "الطول", durL: "مدة الأعراض",
     symL: "الأعراض (اختر كل ما ينطبق)", chronicL: "أمراض مزمنة", medsL: "الأدوية الحالية", allergyL: "الحساسية",
     tagsHint: "اكتب واضغط Enter للإضافة. استخدم الاسم العلمي للدواء (مثل warfarin أو ibuprofen) ليمكن فحص النشرة.",
@@ -74,7 +77,10 @@ const T = {
     possible: "حالات محتملة", eduNote: "للتعليم فقط. هذا تطابق بالقواعد بين أعراضك وقوائم الأعراض المعتادة، وليس تشخيصاً، وكثير من الحالات تتشابه.",
     match: { strong: "تطابق قوي", moderate: "تطابق متوسط", weak: "تطابق ضعيف" },
     matched: "المطابق", noCond: "لم يتطابق شيء جيداً في القائمة المدمجة. هذا لا يعني أن كل شيء سليم.",
-    childNote: "حدود العلامات الحيوية هنا للبالغين، لذلك فُحصت الحرارة والأكسجين فقط للأطفال.",
+    childNote: "للأطفال أقل من 12 سنة تُستخدم معدلات ضربات القلب والتنفس الخاصة بالأطفال. الضغط والسكر وباقي القيم بحدود البالغين.",
+    pregNote: "ذكرت أنك حامل. هذه الأفكار لم تُفحص من حيث السلامة في الحمل، وبعض الأدوية تضر في الحمل. اسأل طبيباً أو صيدلياً قبل تناول أي شيء.",
+    noteProc: "دواء يُستخدم في الإجراءات", noteArea: "مجال مرضى مختلف", noteCancer: "علاج كيميائي للسرطان",
+    noteHint: { procedure: "يُستخدم حول الإجراءات الطبية (تخدير أو تصوير) وليس كعلاج مستمر، لذلك رُتّب أقل بكثير.", other_area: "استخداماته المعتمدة في مجال مرضى مختلف، لذلك رُتّب أقل.", cancer_drug: "دواء كيميائي للسرطان، رُتّب أقل بكثير لمرض ليس سرطاناً." },
     lbl: { allergy: "تحذير حساسية", interaction: "تداخل محتمل", contraindication: "مانع استعمال في النشرة", duplicate: "تتناوله بالفعل" },
     labelOk: "تم الفحص مقابل نشرة FDA: لا ذكر لأدويتك أو حساسيتك. هذا مطابقة نصوص وليس ضماناً.",
     labelNo: "لا توجد نشرة FDA لهذا الاسم، لذلك لم تُفحص الأدوية والحساسية.",
@@ -109,7 +115,7 @@ let applyLang = function () {
   const map = { "t-eyebrow": "eyebrow", "t-title": "title", "t-sub": "sub", "tab-disease": "tabDisease", "tab-symptoms": "tabSymptoms", "t-go": "go", "t-inc": "inc",
     "l-age": "ageL", "l-sex": "sexL", "o-male": "male", "o-female": "female", "l-temp": "tempL", "l-bp": "bpL", "l-hr": "hrL", "l-spo2": "spo2L", "l-rr": "rrL", "l-glu": "gluL",
     "l-wt": "wtL", "l-ht": "htL", "l-dur": "durL", "l-symptoms": "symL", "l-chronic": "chronicL", "l-meds": "medsL", "l-allergy": "allergyL", "t-tags-hint": "tagsHint",
-    "t-assess": "assess", "t-reset": "reset", "t-disc": "disclaimer", "t-src": "sources", "t-priv-h": "privH", "t-priv": "priv", "t-code": "code" };
+    "t-assess": "assess", "t-reset": "reset", "l-preg": "pregL", "t-disc": "disclaimer", "t-src": "sources", "t-priv-h": "privH", "t-priv": "priv", "t-code": "code" };
   for (const [id, k] of Object.entries(map)) document.getElementById(id).textContent = L[k];
   $("#q").placeholder = L.ph; $("#q").setAttribute("aria-label", L.tabDisease); document.querySelector(".skip").textContent = L.skip;
   if (!$("#q-err").classList.contains("hidden")) $("#q-err").textContent = L.needQuery;
@@ -158,7 +164,7 @@ function candidate(c, i) {
   const approved = c.max_stage === "APPROVAL" || c.max_stage === "PHASE_4";
   const targets = c.targets.map((x) => `<a class="tbar" href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.name)}"><b>${esc(x.symbol)}</b><span><i style="width:${Math.round(x.association * 100)}%"></i></span><em>${x.association.toFixed(2)}</em></a>`).join("");
   const pct = Math.min(99, Math.floor(c.score * 100)), len = (pct / 100) * 2 * Math.PI * 30;
-  const ring = `<div class="ring" title="${esc(L.scoreHint)}"><svg width="76" height="76" viewBox="0 0 76 76"><circle class="bgc" cx="38" cy="38" r="30"/><circle class="fg" cx="38" cy="38" r="30" style="--len:${len.toFixed(1)}"/></svg><b>${pct}</b></div>`;
+  const ring = `<div class="ring" role="img" aria-label="${esc(L.score)} ${pct} ${esc(L.scoreHint)}" title="${esc(L.scoreHint)}"><svg width="76" height="76" viewBox="0 0 76 76"><circle class="bgc" cx="38" cy="38" r="30"/><circle class="fg" cx="38" cy="38" r="30" style="--len:${len.toFixed(1)}"/></svg><b>${pct}</b></div>`;
   const papers = c.pubmed_count == null ? "" : `<a href="${esc(c.pubmed_url)}" target="_blank" rel="noopener">${c.pubmed_count > 0 ? c.pubmed_count + " " + esc(c.pubmed_count === 1 && lang === "en" ? "paper on PubMed" : L.papers) : esc(L.noPapers)}</a>`;
   let safety = "";
   if (c.safety) {
@@ -170,12 +176,14 @@ function candidate(c, i) {
   const dmap = { consistent: ["ok", L.dirOk], mixed: ["warnb", L.dirMixed], opposite: ["warnb", L.dirOpp], unverified: ["", L.dirUnk], unknown: ["", L.dirUnk] };
   const [dcls, dtxt] = dmap[dir.status] || ["", ""];
   const dbadge = dir.status ? `<span class="badge ${dcls}" title="${esc(L.dirHint[dir.status] || "")}">${esc(dtxt)}</span>` : "";
+  const noteNames = { procedure: L.noteProc, other_area: L.noteArea, cancer_drug: L.noteCancer };
+  const nbadges = (c.class_notes || []).map((k) => noteNames[k] ? `<span class="badge warnb" title="${esc((L.noteHint || {})[k] || "")}">${esc(noteNames[k])}</span>` : "").join("");
   const mechs = (lang === "ar" && c.mechanisms_ar ? c.mechanisms_ar : c.mechanisms || []).slice(0, 2);
   const inds = (lang === "ar" && c.other_indications_ar) || c.other_indications;
   const warnDir = dir.status === "opposite" || dir.status === "mixed" ? `<div class="warn dirwarn"><b>${esc(dtxt)}</b><small>${esc(L.dirHint[dir.status])}</small></div>` : "";
   return `<article class="card cand" style="animation-delay:${Math.min(i, 8) * 70}ms">
     <div class="cand-top"><div class="title"><div class="rank">${i + 1}</div><div><h3>${esc(c.name)}</h3>
-      <div class="meta"><span class="badge ${approved ? "ok" : ""}">${esc(stage)}</span><span class="badge">${esc(drugType(c.drug_type))}</span><span class="badge ${c.evidence === "strong" ? "ok" : ""}">${esc(L.ev[c.evidence])}</span>${dbadge}
+      <div class="meta"><span class="badge ${approved ? "ok" : ""}">${esc(stage)}</span><span class="badge">${esc(drugType(c.drug_type))}</span><span class="badge ${c.evidence === "strong" ? "ok" : ""}">${esc(L.ev[c.evidence])}</span>${dbadge}${nbadges}
       <span class="badge ${c.already_tested ? "tested" : c.has_indication_data === false ? "nodata" : "new"}">${esc(c.already_tested ? L.testedFor : c.has_indication_data === false ? L.noInd : L.newFor)}</span></div></div></div>
       ${ring}</div>
     <p class="reason">${esc(c.reason[lang])}</p>${warnDir}
@@ -214,6 +222,7 @@ function renderAssess(r) {
   let h = `<div class="banner ${r.urgency}" role="alert"><h3>${esc(head)}</h3>${r.urgency === "emergency" ? `<div>${esc(L.emergencyHelp)}</div>` : ""}
     ${flags.length ? `<ul>${flags.map((f) => `<li>${esc(f[lang])}</li>`).join("")}</ul>` : ""}</div>`;
   if (notes.length || r.bmi || r.child_note) h += `<div class="edu">${notes.map((f) => esc(f[lang])).join(" · ")}${r.child_note ? "<br>" + esc(L.childNote) : ""}</div>`;
+  if (r.pregnancy_note) h += `<div class="warn"><b>${esc(L.pregL)}</b><small>${esc(L.pregNote)}</small></div>`;
   const mc = r.medication_checks;
   if (mc && (mc.medications.length || mc.allergies.length)) {
     const w = mc.warnings || [];
@@ -254,7 +263,7 @@ async function run(fn, btn, opts = {}) {
   $("#out").innerHTML = skeleton(opts.msg); btn.disabled = true;
   const t1 = setTimeout(() => { const m = $("#load-msg"); if (my === runId && m) m.textContent = t().slowData; }, 7000);
   const t2 = setTimeout(() => { const m = $("#load-msg"); if (my === runId && m) m.textContent = t().wakeSlow; }, 25000);
-  try { const r = await fn(); if (my !== runId) return; last = r; render(last); if (!opts.quiet) $("#out").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  try { const r = await fn(); if (my !== runId) return; last = r; render(last); if (!opts.quiet) { $("#out").scrollIntoView({ behavior: "smooth", block: "start" }); $("#out").focus({ preventScroll: true }); } }
   catch (e) {
     if (my !== runId) return;
     last = null;
@@ -269,14 +278,14 @@ $("#search-form").addEventListener("submit", (e) => { e.preventDefault();
   const q = $("#q").value.trim();
   if (q.length < 2) { showQErr(true); $("#q").focus(); return; }
   showQErr(false);
-  history.replaceState(null, "", "?q=" + encodeURIComponent(q));
+  history.replaceState(null, "", "?q=" + encodeURIComponent(q) + (lang === "ar" ? "&lang=ar" : ""));
   run(diseaseFn(q), e.submitter || $("#t-go")); });
 $("#q").addEventListener("input", () => showQErr(false));
 $("#examples").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; $("#q").value = b.textContent; $("#search-form").requestSubmit(); });
 $("#sx-form").addEventListener("submit", (e) => { e.preventDefault();
   let temp = num("#temp"); if (temp != null && $("#temp-u").value === "°F") temp = Math.round(((temp - 32) * 5 / 9) * 10) / 10;
   let glu = num("#glu"); if (glu != null && $("#glu-u").value === "mmol/L") glu = Math.round(glu * 18.016);
-  const body = { age: num("#age"), sex: $("#sex").value || null, temperature_c: temp, systolic: num("#sys"), diastolic: num("#dia"), heart_rate: num("#hr"), spo2: num("#spo2"),
+  const body = { age: num("#age"), sex: $("#sex").value || null, pregnant: $("#preg").checked, temperature_c: temp, systolic: num("#sys"), diastolic: num("#dia"), heart_rate: num("#hr"), spo2: num("#spo2"),
     resp_rate: num("#rr"), glucose_mgdl: glu, weight_kg: num("#wt"), height_cm: num("#ht"), duration_days: Number($("#dur").value) || null, symptoms, chronic: tags.chronic, medications: tags.meds, allergies: tags.allergy };
   if ((body.systolic == null) !== (body.diastolic == null)) { body.systolic = body.diastolic = null; }
   const hasAny = Object.entries(body).some(([k, v]) => (Array.isArray(v) ? v.length : v != null && v !== ""));
@@ -309,6 +318,8 @@ applyLang(); loadSymptoms();
   ping(0);
 })();
 // Shareable link: /?q=asthma runs the search on load.
+const qpLang = new URLSearchParams(location.search).get("lang");
+if (qpLang === "ar" || qpLang === "en") { lang = qpLang; localStorage.setItem("lang", lang); applyLang(); }
 const qp = new URLSearchParams(location.search).get("q");
 if (qp && qp.trim().length >= 2) { $("#q").value = qp.trim(); run(diseaseFn(qp.trim()), $("#t-go"), { quiet: true }); }
 })();

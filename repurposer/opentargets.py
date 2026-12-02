@@ -6,7 +6,7 @@ import httpx
 from . import config
 
 SEARCH_Q = """
-query($q:String!){search(queryString:$q, entityNames:["disease"], page:{index:0,size:6}){hits{id name description}}}
+query($q:String!){search(queryString:$q, entityNames:["disease"], page:{index:0,size:8}){hits{id name description score}}}
 """
 
 DISEASE_Q = """

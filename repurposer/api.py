@@ -91,6 +91,7 @@ class AssessIn(BaseModel):
     chronic: list[str] = Field(default_factory=list, max_length=20)
     medications: list[str] = Field(default_factory=list, max_length=30)
     allergies: list[str] = Field(default_factory=list, max_length=20)
+    pregnant: bool = False
 
 
 @app.get("/api/symptoms")

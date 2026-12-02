@@ -97,7 +97,7 @@ def moa_to_arabic(text: str | None) -> str | None:
     if not _ok(text):
         return None
     low = text.lower().strip()
-    for en, ar in MOA_WORDS:
+    for en, ar in sorted(MOA_WORDS, key=lambda pair: -len(pair[0])):
         if low.endswith(en):
             target = text.strip()[: len(text.strip()) - len(en)].strip()
             return f"{ar} {target}".strip()

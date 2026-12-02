@@ -48,8 +48,24 @@ SYMPTOMS = {
     "fainting": ("Fainting or seizure", "إغماء أو تشنجات"),
     "severe_bleeding": ("Heavy bleeding that will not stop", "نزيف شديد لا يتوقف"),
     "self_harm": ("Thoughts of harming yourself", "أفكار بإيذاء النفس"),
+    "severe_headache": ("Sudden severe headache", "صداع شديد مفاجئ"),
+    "neck_stiffness": ("Stiff neck", "تيبس في الرقبة"),
+    "flank_pain": ("Pain in the side or lower back", "ألم في الجانب أو أسفل الظهر"),
+    "blood_in_urine": ("Blood in urine", "دم في البول"),
+    "one_leg_swelling": ("Swelling or pain in one leg", "تورم أو ألم في ساق واحدة"),
+    "back_pain_leg": ("Back pain shooting down a leg", "ألم في الظهر ينزل في الساق"),
+    "spinning": ("Spinning sensation (vertigo)", "إحساس بالدوران (دوار)"),
+    "red_hot_skin": ("Red, hot, painful skin", "جلد أحمر ساخن ومؤلم"),
+    "rash_one_side": ("Painful rash on one side", "طفح مؤلم في جانب واحد"),
+    "upper_abdominal_pain": ("Pain in the upper belly", "ألم في أعلى البطن"),
+    "ruq_pain": ("Pain in the upper right belly, worse after meals", "ألم في أعلى يمين البطن يزيد بعد الأكل"),
+    "big_toe_pain": ("Sudden severe pain in the big toe or a joint", "ألم مفاجئ شديد في إصبع القدم الكبير أو مفصل"),
+    "vaginal_bleeding": ("Vaginal bleeding", "نزيف مهبلي"),
+    "reduced_fetal_movement": ("Baby moving less than usual", "قلة حركة الجنين"),
+    "blood_in_stool": ("Black or bloody stool", "براز أسود أو دموي"),
 }
-RED_SYMPTOMS = {"stroke_signs", "fainting", "severe_bleeding", "self_harm", "confusion"}
+RED_SYMPTOMS = {"stroke_signs", "fainting", "severe_bleeding", "self_harm", "confusion",
+                "severe_headache", "neck_stiffness", "reduced_fetal_movement"}
 
 # id: (English name, Arabic name, Open Targets search term, symptom weights, vital boosts)
 CONDITIONS = {
@@ -103,6 +119,28 @@ CONDITIONS = {
         {"joint_pain": 4, "fatigue": 2, "fever": 1}, {}),
     "ear_infection": ("Ear infection", "التهاب الأذن", "otitis media",
         {"ear_pain": 4, "fever": 2, "headache": 1, "dizziness": 1}, {}),
+    "kidney_stone": ("Kidney stone", "حصوة الكلى", "nephrolithiasis",
+        {"flank_pain": 4, "blood_in_urine": 3, "painful_urination": 2, "nausea": 1, "vomiting": 1}, {}),
+    "appendicitis": ("Appendicitis", "التهاب الزائدة الدودية", "appendicitis",
+        {"abdominal_pain": 3, "nausea": 2, "vomiting": 1, "fever": 1}, {"fever": 1}),
+    "dvt": ("Blood clot in a leg (deep vein thrombosis)", "جلطة في الساق", "deep vein thrombosis",
+        {"one_leg_swelling": 4, "leg_swelling": 1}, {}),
+    "meningitis": ("Meningitis", "التهاب السحايا", "meningitis",
+        {"neck_stiffness": 4, "fever": 3, "headache": 2, "light_sensitivity": 2, "confusion": 1}, {"fever": 1}),
+    "gout": ("Gout", "النقرس", "gout", {"big_toe_pain": 4, "joint_pain": 2}, {}),
+    "vertigo": ("Vertigo (inner-ear balance problem)", "دوار الأذن الداخلية", "vestibular disease",
+        {"spinning": 4, "dizziness": 2, "nausea": 1}, {}),
+    "shingles": ("Shingles", "الحزام الناري", "herpes zoster",
+        {"rash_one_side": 4, "rash": 2, "fatigue": 1}, {}),
+    "cellulitis": ("Skin infection (cellulitis)", "التهاب بكتيري في الجلد", "cellulitis",
+        {"red_hot_skin": 4, "fever": 1}, {}),
+    "sciatica": ("Sciatica", "عرق النسا", "sciatica", {"back_pain_leg": 4, "joint_pain": 1}, {}),
+    "gallstones": ("Gallstones", "حصوة المرارة", "cholelithiasis",
+        {"ruq_pain": 4, "nausea": 2, "vomiting": 1, "upper_abdominal_pain": 1}, {}),
+    "pancreatitis": ("Acute pancreatitis", "التهاب البنكرياس الحاد", "acute pancreatitis",
+        {"upper_abdominal_pain": 3, "vomiting": 2, "nausea": 2}, {}),
+    "preeclampsia": ("Pre-eclampsia (high blood pressure in pregnancy)", "تسمم الحمل", "pre-eclampsia",
+        {"headache": 2, "leg_swelling": 2, "blurred_vision": 1}, {"high_bp": 4}),
 }
 
 
@@ -124,9 +162,13 @@ class Inputs:
     chronic: list[str] = field(default_factory=list)
     medications: list[str] = field(default_factory=list)
     allergies: list[str] = field(default_factory=list)
+    pregnant: bool = False
 
 
-INFECTIOUS = {"common_cold", "influenza", "covid19", "pneumonia", "strep_throat", "gastroenteritis", "uti", "ear_infection", "sinusitis"}
+INFECTIOUS = {"common_cold", "influenza", "covid19", "pneumonia", "strep_throat", "gastroenteritis", "uti",
+              "ear_infection", "sinusitis", "meningitis", "shingles", "cellulitis"}
+# Conditions where a list of existing drugs is the wrong answer: they need urgent hands-on care.
+NO_LEADS = {"appendicitis", "gallstones", "pancreatitis", "kidney_stone", "preeclampsia"}
 
 
 def bmi(i: Inputs):
@@ -139,43 +181,105 @@ def _f(level, code, en, ar, value=None):
     return {"level": level, "code": code, "en": en, "ar": ar, "value": value}
 
 
+# Resting ranges for children: (age below, too fast, too slow). Adults use the fixed rules below.
+PAED_HR = ((1, 180, 90), (3, 160, 80), (6, 140, 75), (12, 130, 70))
+PAED_RR = ((1, 60, 25), (3, 45, 20), (6, 35, 18), (12, 30, 16))
+
+
+def _paed_limits(table, age: int) -> tuple[int, int]:
+    for limit, high, low in table:
+        if age < limit:
+            return high, low
+    return table[-1][1], table[-1][2]
+
+
 def vitals_flags(i: Inputs) -> list[dict]:
-    """level: emergency | urgent | note. Adult ranges, so child readings only get temperature and SpO2 rules."""
+    """level: emergency | urgent | note. Adults use adult ranges, children under 12 use child ranges."""
     fl = []
     adult = i.age is None or i.age >= 12
+    pregnant = bool(i.pregnant)
+    old = i.age is not None and i.age >= 65
     t = i.temperature_c
     if t is not None:
-        if t >= 40: fl.append(_f("emergency", "high_temp", "Temperature of 40 C or more is dangerously high.", "حرارة 40 أو أكثر مرتفعة بشكل خطير.", t))
-        elif t >= 39.5: fl.append(_f("urgent", "high_temp", "Very high fever (39.5 C or more).", "حمى مرتفعة جداً (39.5 أو أكثر).", t))
-        elif t >= 38 and i.age is not None and i.age < 1: fl.append(_f("emergency", "infant_fever", "Fever of 38 C or more in a baby needs a doctor right away, especially under 3 months old.", "حمى 38 أو أكثر عند رضيع تحتاج طبيباً فوراً، خاصة تحت 3 شهور.", t))
-        elif t >= 39 and i.age is not None and i.age < 3: fl.append(_f("urgent", "young_child_fever", "A fever of 39 C or more in a child under 3 needs a doctor today.", "حمى 39 أو أكثر عند طفل أقل من 3 سنوات تحتاج طبيباً اليوم.", t))
-        elif t >= 38: fl.append(_f("note", "fever", "Fever (38 C or more).", "حمى (38 أو أكثر).", t))
-        elif t < 35: fl.append(_f("emergency", "low_temp", "Temperature under 35 C can mean hypothermia.", "حرارة أقل من 35 قد تعني انخفاضاً خطيراً في حرارة الجسم.", t))
+        if t >= 40:
+            fl.append(_f("emergency", "high_temp", "Temperature of 40 C or more is dangerously high.", "حرارة 40 أو أكثر مرتفعة بشكل خطير.", t))
+        elif t >= 39.5:
+            fl.append(_f("urgent", "high_temp", "Very high fever (39.5 C or more).", "حمى مرتفعة جداً (39.5 أو أكثر).", t))
+        elif t >= 38 and i.age is not None and i.age < 1:
+            fl.append(_f("emergency", "infant_fever", "Fever of 38 C or more in a baby needs a doctor right away, especially under 3 months old.", "حمى 38 أو أكثر عند رضيع تحتاج طبيباً فوراً، خاصة تحت 3 شهور.", t))
+        elif t >= 39 and i.age is not None and i.age < 3:
+            fl.append(_f("urgent", "young_child_fever", "A fever of 39 C or more in a child under 3 needs a doctor today.", "حمى 39 أو أكثر عند طفل أقل من 3 سنوات تحتاج طبيباً اليوم.", t))
+        elif t >= 38 and pregnant:
+            fl.append(_f("urgent", "pregnancy_fever", "A fever of 38 C or more in pregnancy should be checked by a doctor today.", "حمى 38 أو أكثر أثناء الحمل يجب أن يفحصها طبيب اليوم.", t))
+        elif t >= 38 and old:
+            fl.append(_f("urgent", "elderly_fever", "A fever of 38 C or more at this age needs a doctor today. Older adults can become seriously ill quickly.", "حمى 38 أو أكثر في هذا العمر تحتاج طبيباً اليوم. كبار السن قد يتعبون بسرعة.", t))
+        elif t >= 38:
+            fl.append(_f("note", "fever", "Fever (38 C or more).", "حمى (38 أو أكثر).", t))
+        elif t < 35:
+            fl.append(_f("emergency", "low_temp", "Temperature under 35 C can mean hypothermia.", "حرارة أقل من 35 قد تعني انخفاضاً خطيراً في حرارة الجسم.", t))
     s = i.spo2
     if s is not None:
-        if s < 90: fl.append(_f("emergency", "low_spo2", "Oxygen saturation under 90% is an emergency.", "تشبع الأكسجين أقل من 90% حالة طوارئ.", s))
-        elif s < 94: fl.append(_f("urgent", "low_spo2", "Oxygen saturation of 90-93% is low and needs same-day care.", "تشبع الأكسجين بين 90 و93% منخفض ويحتاج رعاية في نفس اليوم.", s))
+        if s < 90:
+            fl.append(_f("emergency", "low_spo2", "Oxygen saturation under 90% is an emergency.", "تشبع الأكسجين أقل من 90% حالة طوارئ.", s))
+        elif s < 94:
+            fl.append(_f("urgent", "low_spo2", "Oxygen saturation of 90-93% is low and needs same-day care.", "تشبع الأكسجين بين 90 و93% منخفض ويحتاج رعاية في نفس اليوم.", s))
+    h, r = i.heart_rate, i.resp_rate
     if adult:
-        h = i.heart_rate
         if h is not None:
-            if h > 130 or h < 40: fl.append(_f("emergency", "hr_extreme", "Heart rate is at a dangerous level.", "معدل ضربات القلب عند مستوى خطير.", h))
-            elif h > 100: fl.append(_f("note", "fast_hr", "Resting heart rate above 100.", "معدل ضربات القلب أعلى من 100 أثناء الراحة.", h))
-            elif h < 50: fl.append(_f("note", "slow_hr", "Resting heart rate below 50.", "معدل ضربات القلب أقل من 50.", h))
-        sb, db = i.systolic, i.diastolic
-        if sb is not None and db is not None:
-            if sb >= 180 or db >= 120: fl.append(_f("urgent", "bp_crisis", "Blood pressure of 180/120 or more needs urgent medical care.", "ضغط 180/120 أو أكثر يحتاج رعاية طبية عاجلة.", f"{sb}/{db}"))
-            elif sb >= 140 or db >= 90: fl.append(_f("note", "high_bp", "Blood pressure is above 140/90.", "الضغط أعلى من 140/90.", f"{sb}/{db}"))
-            elif sb < 90 or db < 60: fl.append(_f("urgent" if sb < 90 else "note", "low_bp", "Blood pressure is low.", "الضغط منخفض.", f"{sb}/{db}"))
-        r = i.resp_rate
+            if h > 130 or h < 40:
+                fl.append(_f("emergency", "hr_extreme", "Heart rate is at a dangerous level.", "معدل ضربات القلب عند مستوى خطير.", h))
+            elif h > 100:
+                fl.append(_f("note", "fast_hr", "Resting heart rate above 100.", "معدل ضربات القلب أعلى من 100 أثناء الراحة.", h))
+            elif h < 50:
+                fl.append(_f("note", "slow_hr", "Resting heart rate below 50.", "معدل ضربات القلب أقل من 50.", h))
         if r is not None:
-            if r > 30 or r < 8: fl.append(_f("emergency", "rr_extreme", "Breathing rate is at a dangerous level.", "معدل التنفس عند مستوى خطير.", r))
-            elif r > 20: fl.append(_f("note", "fast_rr", "Breathing faster than normal (over 20 per minute).", "التنفس أسرع من الطبيعي (أكثر من 20 في الدقيقة).", r))
+            if r > 30 or r < 8:
+                fl.append(_f("emergency", "rr_extreme", "Breathing rate is at a dangerous level.", "معدل التنفس عند مستوى خطير.", r))
+            elif r > 20:
+                fl.append(_f("note", "fast_rr", "Breathing faster than normal (over 20 per minute).", "التنفس أسرع من الطبيعي (أكثر من 20 في الدقيقة).", r))
+    else:  # child under 12: ranges depend on age
+        age = int(i.age or 0)
+        hi_h, lo_h = _paed_limits(PAED_HR, age)
+        hi_r, lo_r = _paed_limits(PAED_RR, age)
+        if h is not None:
+            if h > hi_h + 20 or h < lo_h - 15:
+                fl.append(_f("emergency", "hr_extreme", f"A heart rate of {h} is far outside the normal range for a child this age.", f"معدل ضربات القلب {h} بعيد جداً عن الطبيعي لطفل في هذا العمر.", h))
+            elif h > hi_h:
+                fl.append(_f("urgent", "fast_hr_child", f"A resting heart rate of {h} is high for a child this age (over {hi_h}).", f"معدل ضربات القلب {h} مرتفع لطفل في هذا العمر (أكثر من {hi_h}).", h))
+            elif h < lo_h:
+                fl.append(_f("urgent", "slow_hr_child", f"A resting heart rate of {h} is low for a child this age (under {lo_h}).", f"معدل ضربات القلب {h} منخفض لطفل في هذا العمر (أقل من {lo_h}).", h))
+        if r is not None:
+            if r > hi_r + 10:
+                fl.append(_f("emergency", "rr_extreme", f"A breathing rate of {r} is far outside the normal range for a child this age.", f"معدل التنفس {r} بعيد جداً عن الطبيعي لطفل في هذا العمر.", r))
+            elif r > hi_r:
+                fl.append(_f("urgent", "fast_rr_child", f"Breathing at {r} per minute is fast for a child this age (over {hi_r}).", f"التنفس {r} في الدقيقة سريع لطفل في هذا العمر (أكثر من {hi_r}).", r))
+    sb, db = i.systolic, i.diastolic
+    if sb is not None or db is not None:
+        sb, db = sb or 0, db or 0
+        value = f"{sb}/{db}" if (i.systolic and i.diastolic) else str(i.systolic or i.diastolic)
+        if pregnant:
+            if sb >= 160 or db >= 110:
+                fl.append(_f("emergency", "bp_pregnancy", "Blood pressure this high in pregnancy can be pre-eclampsia, which is an emergency. Get medical care now.", "ضغط الدم بهذا الارتفاع أثناء الحمل قد يكون تسمم حمل، وهي حالة طارئة. اطلب رعاية طبية الآن.", value))
+            elif sb >= 140 or db >= 90:
+                fl.append(_f("urgent", "bp_pregnancy", "Blood pressure of 140/90 or more in pregnancy can be pre-eclampsia. See a doctor today.", "ضغط 140/90 أو أكثر أثناء الحمل قد يكون تسمم حمل. قابل طبيباً اليوم.", value))
+        if sb >= 200 or db >= 120:
+            fl.append(_f("emergency", "bp_crisis", "Blood pressure this high is a hypertensive emergency. Get medical care now.", "ضغط الدم بهذا الارتفاع حالة طوارئ. اطلب رعاية طبية الآن.", value))
+        elif sb >= 180 or db >= 110:
+            fl.append(_f("urgent", "bp_crisis", "Blood pressure of 180/120 or more needs urgent medical care.", "ضغط 180/120 أو أكثر يحتاج رعاية طبية عاجلة.", value))
+        elif sb >= 140 or db >= 90:
+            fl.append(_f("note", "high_bp", "Blood pressure is above 140/90.", "الضغط أعلى من 140/90.", value))
+        elif (sb and sb < 90) or (db and db < 60):
+            fl.append(_f("urgent" if sb and sb < 90 else "note", "low_bp", "Blood pressure is low.", "الضغط منخفض.", value))
     g = i.glucose_mgdl
     if g is not None:
-        if g < 54: fl.append(_f("emergency", "low_glucose", "Blood sugar under 54 mg/dL is severe hypoglycemia.", "السكر أقل من 54 مجم/دل هبوط شديد.", g))
-        elif g < 70: fl.append(_f("urgent", "low_glucose", "Blood sugar under 70 mg/dL is low.", "السكر أقل من 70 مجم/دل منخفض.", g))
-        elif g > 300: fl.append(_f("urgent", "high_glucose", "Blood sugar over 300 mg/dL needs urgent care.", "السكر أعلى من 300 مجم/دل يحتاج رعاية عاجلة.", g))
-        elif g >= 126: fl.append(_f("note", "high_glucose", "Blood sugar is 126 mg/dL or higher. If this was a fasting reading, ask a doctor about testing for diabetes.", "السكر 126 مجم/دل أو أعلى. لو القياس صائم، اسأل الطبيب عن فحص السكري.", g))
+        if g < 54:
+            fl.append(_f("emergency", "low_glucose", "Blood sugar under 54 mg/dL is severe hypoglycemia.", "السكر أقل من 54 مجم/دل هبوط شديد.", g))
+        elif g < 70:
+            fl.append(_f("urgent", "low_glucose", "Blood sugar under 70 mg/dL is low.", "السكر أقل من 70 مجم/دل منخفض.", g))
+        elif g > 300:
+            fl.append(_f("urgent", "high_glucose", "Blood sugar over 300 mg/dL needs urgent care.", "السكر أعلى من 300 مجم/دل يحتاج رعاية عاجلة.", g))
+        elif g >= 126:
+            fl.append(_f("note", "high_glucose", "Blood sugar is 126 mg/dL or higher. If this was a fasting reading, ask a doctor about testing for diabetes.", "السكر 126 مجم/دل أو أعلى. لو القياس صائم، اسأل الطبيب عن فحص السكري.", g))
     b = bmi(i)
     if b is not None and adult and b >= 30:
         fl.append(_f("note", "high_bmi", f"BMI {b} is in the obesity range.", f"مؤشر كتلة الجسم {b} في نطاق السمنة.", b))
@@ -194,6 +298,24 @@ def symptom_flags(i: Inputs) -> list[dict]:
     if "fainting" in s: fl.append(_f("emergency", "faint", "Fainting or a seizure needs urgent evaluation.", "الإغماء أو التشنجات تحتاج تقييماً عاجلاً."))
     if "confusion" in s: fl.append(_f("emergency", "confusion", "Sudden confusion needs urgent evaluation.", "الارتباك المفاجئ يحتاج تقييماً عاجلاً."))
     if "self_harm" in s: fl.append(_f("emergency", "self_harm", "If you are thinking about harming yourself, contact emergency services or a crisis line now and tell someone near you.", "لو بتفكر في إيذاء نفسك، اتصل بالإسعاف أو بخط أزمات الآن وكلّم شخصاً قريباً منك."))
+    if "severe_headache" in s:
+        fl.append(_f("emergency", "thunderclap", "A sudden, very severe headache can be bleeding around the brain. Seek emergency care now.", "صداع شديد ومفاجئ قد يكون نزيفاً حول المخ. اطلب رعاية طارئة الآن."))
+    if "neck_stiffness" in s and ("fever" in s or i.temperature_c and i.temperature_c >= 38):
+        fl.append(_f("emergency", "meningitis", "Stiff neck with fever can be meningitis. Seek emergency care now.", "تيبس الرقبة مع حمى قد يكون التهاب سحايا. اطلب رعاية طارئة الآن."))
+    if "one_leg_swelling" in s:
+        fl.append(_f("urgent", "leg_clot", "Swelling or pain in one leg can be a blood clot. See a doctor today.", "تورم أو ألم في ساق واحدة قد يكون جلطة. قابل طبيباً اليوم."))
+    if "reduced_fetal_movement" in s:
+        fl.append(_f("emergency", "fetal_movement", "A baby moving less than usual in late pregnancy needs to be checked straight away.", "قلة حركة الجنين في آخر الحمل تحتاج فحصاً فورياً."))
+    if "vaginal_bleeding" in s:
+        fl.append(_f("emergency" if i.pregnant else "urgent", "vaginal_bleeding",
+                     "Vaginal bleeding in pregnancy needs urgent medical care." if i.pregnant else "Vaginal bleeding should be checked by a doctor today.",
+                     "نزيف مهبلي أثناء الحمل يحتاج رعاية عاجلة." if i.pregnant else "النزيف المهبلي يجب أن يفحصه طبيب اليوم."))
+    if "blood_in_stool" in s:
+        fl.append(_f("urgent", "gi_bleed", "Black or bloody stool can mean bleeding in the gut. See a doctor today.", "البراز الأسود أو الدموي قد يعني نزيفاً في الأمعاء. قابل طبيباً اليوم."))
+    if "abdominal_pain" in s and (("fever" in s) or (i.temperature_c and i.temperature_c >= 38)):
+        fl.append(_f("urgent", "abdo_fever", "Belly pain with fever needs to be seen today; appendicitis and other infections can start this way.", "ألم البطن مع حمى يحتاج فحصاً اليوم؛ التهاب الزائدة وغيره قد يبدأ هكذا."))
+    if "red_hot_skin" in s and (("fever" in s) or (i.temperature_c and i.temperature_c >= 38)):
+        fl.append(_f("urgent", "cellulitis", "Red, hot, painful skin with fever needs a doctor today.", "جلد أحمر ساخن مؤلم مع حمى يحتاج طبيباً اليوم."))
     if "shortness_of_breath" in s and i.spo2 is None:
         fl.append(_f("urgent", "sob", "Shortness of breath needs medical attention. Measure oxygen saturation if you can.", "ضيق التنفس يحتاج اهتماماً طبياً. قس الأكسجين لو تقدر.")) 
     if i.duration_days is not None and i.duration_days >= 14 and s:
@@ -214,6 +336,8 @@ def score_conditions(i: Inputs, flags: list[dict], max_results: int = 5) -> list
     user = set(i.symptoms)
     out = []
     for cid, (en, ar, term, weights, boosts) in CONDITIONS.items():
+        if cid == "preeclampsia" and not i.pregnant:
+            continue  # only meaningful in pregnancy
         matched = [k for k in weights if k in user]
         got = sum(weights[k] for k in matched)
         vit = [k for k in boosts if k in codes]
@@ -224,6 +348,8 @@ def score_conditions(i: Inputs, flags: list[dict], max_results: int = 5) -> list
         ratio = got / max(sum(top), 1)
         if cid == "hypertension" and "hypertension" in chronic:  # already known: keep as context
             ratio *= 0.8
+        if cid == "preeclampsia" and "high_bp" in codes:
+            ratio = min(1.0, ratio * 1.35)  # high blood pressure in pregnancy is pre-eclampsia until proven otherwise
         if ratio < 0.3:
             continue
         level = "strong" if ratio >= 0.65 else "moderate" if ratio >= 0.45 else "weak"
@@ -246,4 +372,5 @@ def assess(i: Inputs) -> dict:
         "urgency": urgency(flags),
         "conditions": score_conditions(i, flags),
         "child_note": bool(i.age is not None and i.age < 12),
+        "pregnancy_note": bool(i.pregnant),
     }

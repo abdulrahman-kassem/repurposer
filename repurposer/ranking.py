@@ -10,6 +10,9 @@ compound).
 The score is a transparent heuristic for sorting leads. It is not a prediction
 that the drug works.
 """
+import re
+from collections import Counter
+
 STAGE_WEIGHT = {
     "APPROVAL": 1.0, "PHASE_4": 1.0, "PHASE_3": 0.8, "PHASE_2_3": 0.65,
     "PHASE_2": 0.55, "PHASE_1_2": 0.4, "PHASE_1": 0.3, "EARLY_PHASE_1": 0.2,
@@ -119,6 +122,72 @@ def judge_direction(cand_actions: dict[str, set], ref: dict, targets: list[dict]
     return {"status": status, "factor": factor, "edges": edges[:5], "focus": focus}
 
 
+# Broad disease areas. A drug already used inside the same area as the disease is a more
+# believable repurposing lead than one whose only use is somewhere unrelated, and a
+# chemotherapy drug is not a sensible "lead" for a disease that is not cancer.
+AREA_RULES = [
+    ("infection", r"infect|bacterial|viral|hiv|hepatitis [bc]|malaria|tubercul|sepsis|pneumonia|influenza|covid|fungal|parasit|candid|herpes|zoster|meningitis|cellulitis"),
+    ("oncology", r"cancer|neoplas|carcinoma|tumou?r|myeloma|leukemia|lymphoma|sarcoma|melanoma|glioblastoma|adenocarcinoma|metasta|myelodysplastic|polycyth"),
+    ("immune", r"arthritis|lupus|psorias|crohn|colitis|autoimmun|rheumat|spondyl|scleroderma|myasthenia|vasculitis|sjogren|uveitis|dermatomyositis|transplant|rejection|graft"),
+    ("neuro", r"depress|schizo|bipolar|anxiety|epilep|seizure|migraine|parkinson|alzheimer|dementia|sclerosis|neuropath|insomnia|psychosis|autism|adhd|obsessive|huntington|motor neuron|stroke|pain|neuralgia|restless|vertigo|narcolep"),
+    ("cardio", r"hypertens|heart|cardiac|angina|arrhythm|atrial|coronary|atheroscler|thrombo|venous|arter|hyperlipid|dyslipid|cholesterol"),
+    ("respiratory", r"asthma|copd|pulmonary|respiratory|bronch|emphysema|cystic fibrosis|apnoea|apnea|rhinitis|sinusitis"),
+    ("endocrine", r"diabet|obes|thyroid|adrenal|pituitary|metabolic|osteoporos|gout|hyperuric|menopaus|polycystic|fertility|hypogonad|hypercholesterol"),
+    ("gi", r"hepat|liver|cirrhos|pancreat|gastr|reflux|ulcer|bowel|constipation|diarrh|ileus|coeliac|celiac|gallstone|cholelith"),
+    ("renal", r"renal|kidney|nephro|bladder|prostat|urinary|incontin|erectile"),
+    ("eye", r"retina|glaucoma|macular|conjunctiv|keratitis|ocular|dry eye|uveitis"),
+    ("skin", r"skin|acne|alopecia|urticaria|actinic|dermatitis|eczema|vitiligo|prurit|wart"),
+    ("heme", r"anemia|anaemia|thalassem|hemophilia|haemophilia|sickle|bleeding|coagul|platelet|neutropen"),
+]
+_AREA = [(area, re.compile(pat)) for area, pat in AREA_RULES]
+
+# Drugs used around a procedure (numbing, sedation, imaging, bowel prep) rather than as
+# ongoing treatment. They match on mechanism but are not sensible long-term leads.
+PROCEDURE_ONLY = {
+    "articaine", "benoxinate", "bupivacaine", "chloroprocaine", "cinchocaine", "dyclonine", "lidocaine",
+    "mepivacaine", "oxybuprocaine", "prilocaine", "procaine", "proparacaine", "pramoxine", "ropivacaine",
+    "tetracaine", "benzocaine", "levobupivacaine", "butamben", "cocaine",
+    "desflurane", "enflurane", "halothane", "isoflurane", "sevoflurane", "nitrous oxide", "xenon",
+    "propofol", "etomidate", "thiopental", "thiopentone", "methohexital", "fospropofol", "alfaxalone",
+    "atracurium", "cisatracurium", "doxacurium", "mivacurium", "pancuronium", "pipecuronium",
+    "rocuronium", "vecuronium", "succinylcholine", "suxamethonium", "gantacurium",
+    "iohexol", "iopamidol", "iopromide", "ioversol", "iodixanol", "iotrolan", "iothalamate", "ioxaglate",
+    "gadobutrol", "gadoterate", "gadopentetate", "gadoteridol", "gadoxetate", "barium sulfate",
+    "polyethylene glycol", "sodium picosulfate", "sodium phosphate", "bisacodyl",
+    "technetium tc-99m", "fludeoxyglucose f-18", "iodine i-131", "lutetium lu-177",
+}
+
+
+def therapeutic_area(name: str | None) -> str | None:
+    low = (name or "").lower()
+    for area, rx in _AREA:
+        if rx.search(low):
+            return area
+    return None
+
+
+def _area_factors(name: str, indications: list[str], disease_area: str | None) -> tuple[float, list[str]]:
+    """Small, explainable adjustment for where the drug is already used."""
+    factor, notes = 1.0, []
+    counts = Counter(a for a in (therapeutic_area(x) for x in indications) if a)
+    if base_name(name or "").strip().lower() in PROCEDURE_ONLY:
+        factor *= 0.3
+        notes.append("procedure")
+    if disease_area and counts:
+        top_area = counts.most_common(1)[0][0]
+        if top_area == disease_area:
+            factor *= 1.12
+        elif disease_area in counts:
+            pass  # used in this area too, but mostly somewhere else: leave the score alone
+        else:
+            factor *= 0.82
+            notes.append("other_area")
+        if disease_area != "oncology" and top_area == "oncology":
+            factor *= 0.45
+            notes.append("cancer_drug")
+    return factor, notes
+
+
 def _clean_name(name: str) -> str:
     return name.title() if name.isupper() else name
 
@@ -186,6 +255,7 @@ def build_candidates(bundle: dict) -> list[dict]:
                     entry["indication_names"].append(dd["name"])
 
     ref = disease_direction_reference(bundle)
+    disease_area = therapeutic_area(disease_name)
     out = []
     for e in drugs.values():
         targets = sorted(e["targets"].values(), key=lambda x: -x["association"])
@@ -200,6 +270,7 @@ def build_candidates(bundle: dict) -> list[dict]:
         for n in e["indication_names"]:
             if n not in indications:
                 indications.append(n)
+        area_factor, class_notes = _area_factors(e["name"], indications, disease_area)
         out.append({
             "drug_id": e["drug_id"],
             "name": e["name"],
@@ -214,7 +285,8 @@ def build_candidates(bundle: dict) -> list[dict]:
             "tested_stage": tested.get(e["drug_id"]),
             "tested_broader": e["tested_broader"],
             "direction": direction,
-            "score": round(assoc * w * direction["factor"], 3),
+            "class_notes": class_notes,
+            "score": round(min(1.0, assoc * w * direction["factor"] * area_factor), 3),
             "association": round(assoc, 3),
             "evidence": "strong" if best >= 0.75 else "moderate" if best >= 0.5 else "weak",
             "chembl_url": f"https://www.ebi.ac.uk/chembl/compound_report_card/{e['drug_id']}/",
@@ -223,8 +295,8 @@ def build_candidates(bundle: dict) -> list[dict]:
         })
     # Drugs with no recorded indication at all are only a target-level signal, so they sort
     # below equally scored drugs that we know something about.
-    out.sort(key=lambda x: (-x["score"], not x["has_indication_data"], x["name"]))
     out = _merge_salts(out)
+    out.sort(key=lambda x: (-x["score"], not x["has_indication_data"], x["name"]))
     for c in out:
         c["reason"] = explain(c)
     return out
@@ -261,8 +333,12 @@ def _merge_salts(sorted_cands: list[dict]) -> list[dict]:
     for c in sorted_cands:
         key = base_name(c["name"]).lower()
         if key in seen:
-            seen[key].setdefault("also_listed_as", []).append(c["name"])
-            seen[key]["already_tested"] = seen[key]["already_tested"] or c["already_tested"]
+            kept = seen[key]
+            kept.setdefault("also_listed_as", []).append(c["name"])
+            kept["already_tested"] = kept["already_tested"] or c["already_tested"]
+            # salt forms share the same caution, and the group is only as good as its worst form
+            kept["class_notes"] = sorted(set(kept.get("class_notes") or []) | set(c.get("class_notes") or []))
+            kept["score"] = max(kept["score"], c["score"])
             continue
         c["name"] = base_name(c["name"])
         seen[key] = c

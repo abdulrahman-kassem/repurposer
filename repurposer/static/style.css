@@ -144,3 +144,7 @@ small.en{font-size:.55em;font-weight:500;color:var(--mut);margin-inline-start:8p
 main,section,.workspace{min-width:0}
 @media(max-width:600px){.title{align-items:flex-start;gap:10px}.rank{width:30px;height:30px;font-size:14px;flex:none;border-radius:9px}.cand h3{font-size:19px}.badge{font-size:11.5px}}
 .bp{direction:ltr}
+label.preg{display:flex;align-items:center;gap:8px;cursor:pointer}
+label.preg>span{margin:0}
+label.preg input{width:auto;height:18px;accent-color:var(--brand)}
+#out:focus-visible{outline:2px solid var(--brand);outline-offset:8px;border-radius:12px}

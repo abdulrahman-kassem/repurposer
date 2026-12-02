@@ -8,14 +8,14 @@ import re
 
 import httpx
 
-from . import config
+from . import config, drugnames
 
 OPENFDA_URL = "https://api.fda.gov/drug/label.json"
 _label_cache: dict[str, dict | None] = {}
 
 
 def fetch_label(drug: str, client: httpx.Client | None = None) -> dict | None:
-    key = drug.lower().replace('"', " ").replace("\\", " ").strip()
+    key = drugnames.canonical(drug).lower().replace('"', " ").replace("\\", " ").strip()
     if not key:
         return None
     if key in _label_cache:
@@ -76,20 +76,22 @@ def check(drug: str, medications: list[str], allergies: list[str]) -> dict:
         a = a.strip()
         if len(a) < 3:
             continue
-        if a.lower() in drug.lower():
+        a_en = drugnames.canonical(a)
+        if drugnames.same_drug(a_en, drug) or a_en.lower() in drug.lower():
             out["warnings"].append({"type": "allergy", "term": a, "snippet": f"You listed {a} as an allergy and this is {drug}."})
         elif label:
-            sec, snip = _find(label, a, ("contraindications", "warnings", "interactions"))
+            sec, snip = _find(label, a_en, ("contraindications", "warnings", "interactions"))
             if sec:
                 out["warnings"].append({"type": "allergy", "term": a, "snippet": snip})
     for m in medications:
         m = m.strip()
         if len(m) < 3:
             continue
-        if m.lower() in drug.lower():
-            out["warnings"].append({"type": "duplicate", "term": m, "snippet": f"You already take {m}."})
+        m_en = drugnames.canonical(m)
+        if drugnames.same_drug(m_en, drug) or m_en.lower() in drug.lower():
+            out["warnings"].append({"type": "duplicate", "term": m, "snippet": f"You already take {m}, which is the same medicine."})
         elif label:
-            sec, snip = _find(label, m, ("interactions", "contraindications", "warnings"))
+            sec, snip = _find(label, m_en, ("interactions", "contraindications", "warnings"))
             if sec:
                 kind = "interaction" if sec == "interactions" else "contraindication" if sec == "contraindications" else "interaction"
                 out["warnings"].append({"type": kind, "term": m, "snippet": snip})
@@ -106,16 +108,23 @@ def check_own(medications: list[str], allergies: list[str], limit: int = 5) -> l
     meds = [m.strip() for m in medications if len(m.strip()) >= 3][:limit]
     alls = [a.strip() for a in allergies if len(a.strip()) >= 3][:limit]
     out: list[dict] = drug_pair_warnings(medications)
+    for i in range(len(meds)):
+        for j in range(i + 1, len(meds)):
+            if drugnames.same_drug(meds[i], meds[j]):
+                out.append({"type": "duplicate", "drug": meds[i], "term": meds[j],
+                            "snippet": f"{meds[i]} and {meds[j]} are the same medicine. Check you are not taking both.",
+                            "snippet_ar": f"{meds[i]} و{meds[j]} نفس الدواء. تأكد أنك لا تتناولهما معاً."})
     if not meds or not alls:
         return out
     for m in meds:
         label = fetch_label(m)
         for a in alls:
-            if a.lower() in m.lower():
+            a_en = drugnames.canonical(a)
+            if drugnames.same_drug(a_en, m) or a_en.lower() in m.lower():
                 out.append({"type": "allergy", "drug": m, "term": a,
                             "snippet": f"You listed {a} as an allergy and also take {m}."})
             elif label:
-                sec, snip = _find(label, a, ("contraindications", "warnings", "interactions"))
+                sec, snip = _find(label, a_en, ("contraindications", "warnings", "interactions"))
                 if sec:
                     kind = "contraindication" if sec == "contraindications" else "allergy" if sec == "warnings" else "interaction"
                     out.append({"type": kind, "drug": m, "term": a, "snippet": snip})
@@ -166,7 +175,7 @@ _RULES = [
 
 
 def _classes(name: str) -> set[str]:
-    n = name.lower()
+    n = drugnames.canonical(name).lower()
     return {g for g, members in _G.items() if any(re.search(r"\b" + re.escape(m) + r"\b", n) for m in members)}
 
 
