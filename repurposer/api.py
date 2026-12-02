@@ -1,11 +1,13 @@
 import os
+import re
 import time
+from urllib.parse import quote
 from collections import defaultdict, deque
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, service, triage
@@ -114,9 +116,49 @@ def assess(body: AssessIn, lang: str = Query("en", pattern="^(en|ar)$")):
         raise HTTPException(502, f"Data source unavailable: {e}")
 
 
+_INDEX_HTML = (STATIC / "index.html").read_text(encoding="utf-8")
+
+
+def _esc(text: str) -> str:
+    return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;").replace("'", "&#39;"))
+
+
+def _share_html(q: str, lang: str) -> str:
+    """The page, with the link-preview tags rewritten for the disease in the URL.
+
+    Sharing copies /?q=<disease>; without this the preview is the same generic card for
+    every shared link. Crawlers read these tags without running JavaScript, so the
+    disease name has to be in the HTML the server sends.
+    """
+    name = " ".join((q or "").split())[:80]
+    if not name:
+        return _INDEX_HTML
+    ar = (lang or "en").lower().startswith("ar")
+    url = f"{SITE_URL}/?q={quote(name)}" + ("&lang=ar" if ar else "")
+    if ar:
+        title = f"Repurposer: أدوية موجودة قد تفيد في {name}"
+        desc = (f"قائمة مرتبة بأدوية معتمدة أو في التجارب قد تُعاد توظيفها لـ {name}، "
+                "مع الدليل وراء كل نتيجة. أداة بحثية وليست نصيحة طبية.")
+    else:
+        title = f"Repurposer: existing drugs that could help {name}"
+        desc = (f"Ranked approved and clinical-stage drugs that could be repurposed for {name}, "
+                "with the evidence behind each lead. Research tool, not medical advice.")
+    html = _INDEX_HTML
+    for prop, value in (("og:title", title), ("twitter:title", title),
+                        ("og:description", desc), ("twitter:description", desc),
+                        ("og:url", url)):
+        html = re.sub(rf'(<meta (?:property|name)="{prop}" content=")[^"]*(")',
+                      lambda m: m.group(1) + _esc(value) + m.group(2), html)
+    html = re.sub(r"<title>[^<]*</title>", lambda m: f"<title>{_esc(title)}</title>", html)
+    html = re.sub(r'(<meta name="description" content=")[^"]*(")',
+                  lambda m: m.group(1) + _esc(desc) + m.group(2), html)
+    return html
+
+
 @app.get("/")
-def index():
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+def index(q: str = "", lang: str = "en"):
+    return HTMLResponse(_share_html(q, lang), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/robots.txt", include_in_schema=False)

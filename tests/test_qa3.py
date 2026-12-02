@@ -163,3 +163,32 @@ def test_api_accepts_pregnancy(monkeypatch):
     c = TestClient(api.app)
     r = c.post("/api/assess", json={"age": 30, "sex": "female", "pregnant": True, "systolic": 150, "diastolic": 95})
     assert r.status_code == 200 and r.json()["pregnancy_note"] is True
+
+
+# ---- share links carry the disease into the preview tags --------------------
+
+def _share_client():
+    from fastapi.testclient import TestClient
+    from repurposer import api
+    return TestClient(api.app)
+
+
+def test_share_link_preview_names_the_disease():
+    html = _share_client().get("/", params={"q": "asthma"}).text
+    assert 'og:title" content="Repurposer: existing drugs that could help asthma"' in html
+    assert "?q=asthma" in html
+
+
+def test_share_link_preview_in_arabic():
+    html = _share_client().get("/", params={"q": "الربو", "lang": "ar"}).text
+    assert "الربو" in html and "lang=ar" in html
+
+
+def test_share_link_preview_escapes_the_query():
+    html = _share_client().get("/", params={"q": '"><script>alert(1)</script>'}).text
+    assert "<script>alert(1)</script>" not in html
+
+
+def test_plain_home_page_keeps_the_generic_preview():
+    html = _share_client().get("/").text
+    assert 'og:title" content="Repurposer: find existing drugs for new diseases"' in html

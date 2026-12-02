@@ -28,6 +28,8 @@ Enter age, sex, pregnancy, temperature, blood pressure, heart rate, oxygen satur
 |---|---|
 | ![form](docs/symptoms-form-dark.png) | ![result](docs/symptoms-result-dark.png) |
 
+**Sharing.** The Share button copies a link like `/?q=asthma` (plus `&lang=ar` when the page is in Arabic). The server puts the disease name into the page's preview tags, so a shared link shows that disease in WhatsApp, Telegram or X instead of one generic card.
+
 Arabic (right to left) and light/dark themes:
 
 ![Arabic, light](docs/results-light-ar.png)
@@ -86,7 +88,7 @@ curl -X POST http://localhost:8000/api/assess -H 'content-type: application/json
 
 ```bash
 pip install pytest
-python -m pytest -q          # 85 offline tests, external APIs mocked
+python -m pytest -q          # 89 offline tests, external APIs mocked
 python -m pytest -m live     # also hits the real public APIs
 ```
 
