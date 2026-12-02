@@ -88,7 +88,7 @@ curl -X POST http://localhost:8000/api/assess -H 'content-type: application/json
 
 ```bash
 pip install pytest
-python -m pytest -q          # 96 offline tests, external APIs mocked
+python -m pytest -q          # 97 offline tests, external APIs mocked
 python -m pytest -m live     # also hits the real public APIs
 ```
 

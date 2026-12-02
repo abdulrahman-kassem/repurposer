@@ -93,6 +93,8 @@ CONDITIONS = {
         {"heartburn": 4, "chest_pain": 1, "cough": 1, "nausea": 1}, {}),
     "uti": ("Urinary tract infection", "التهاب المسالك البولية", "urinary tract infection",
         {"painful_urination": 4, "frequent_urination": 3, "abdominal_pain": 1, "fever": 1}, {}),
+    "gerd": ("Acid reflux (GERD)", "ارتجاع المريء", "gastroesophageal reflux disease",
+        {"heartburn": 4, "upper_abdominal_pain": 2, "cough": 1, "nausea": 1, "facial_pressure": 1}, {}),
     "migraine": ("Migraine", "الصداع النصفي", "migraine disorder",
         {"headache": 3, "light_sensitivity": 3, "nausea": 2, "dizziness": 1, "blurred_vision": 1}, {}),
     "hypertension": ("High blood pressure (hypertension)", "ارتفاع ضغط الدم", "hypertension",

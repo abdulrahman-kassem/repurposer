@@ -43,3 +43,10 @@ def test_diversify_does_not_invent_a_lead_when_everything_shares_one_mechanism()
 def test_diversify_keeps_different_mechanisms_in_place():
     cands = [_cand("a", "JAK inhibitor"), _cand("b", "PDE inhibitor"), _cand("c", "TNF inhibitor")]
     assert [c["name"] for c in ranking._diversify(cands)] == ["a", "b", "c"]
+
+
+def test_reflux_is_matched_from_heartburn():
+    from repurposer import triage
+    out = triage.assess(triage.Inputs(age=50, symptoms=["heartburn", "upper_abdominal_pain"]))
+    names = [c["name"]["en"] for c in out["conditions"]]
+    assert "Acid reflux (GERD)" in names
