@@ -21,3 +21,30 @@ def test_allergy_to_the_drug_itself_and_duplicates(monkeypatch):
 def test_no_label_means_no_claim(monkeypatch):
     monkeypatch.setattr(safety, "fetch_label", lambda drug, client=None: None)
     assert safety.check("Foo", ["warfarin"], [])["warnings"] == []
+
+
+def test_check_own_flags_listed_allergy_against_a_current_medicine(monkeypatch):
+    label = {"interactions": "Avoid combining with other NSAIDs.",
+             "contraindications": "Contraindicated in patients with aspirin hypersensitivity.", "set_id": "abc"}
+    monkeypatch.setattr(safety, "fetch_label", lambda drug, client=None: label)
+    w = safety.check_own(["ibuprofen"], ["aspirin"])
+    assert w and w[0]["type"] == "contraindication"
+    assert w[0]["drug"] == "ibuprofen" and w[0]["term"] == "aspirin"
+
+
+def test_check_own_needs_both_sides_and_a_label(monkeypatch):
+    monkeypatch.setattr(safety, "fetch_label", lambda drug, client=None: None)
+    assert safety.check_own(["ibuprofen"], ["aspirin"]) == []
+    assert safety.check_own([], ["aspirin"]) == []
+    assert safety.check_own(["ibuprofen"], []) == []
+
+
+def test_warnings_section_is_checked_when_other_sections_are_empty(monkeypatch):
+    label = {"interactions": "", "contraindications": "",
+             "warnings": "Allergy alert: may cause a severe reaction in people allergic to aspirin.",
+             "set_id": "abc"}
+    monkeypatch.setattr(safety, "fetch_label", lambda drug, client=None: label)
+    w = safety.check_own(["ibuprofen"], ["aspirin"])
+    assert w and w[0]["type"] == "allergy" and w[0]["drug"] == "ibuprofen"
+    r = safety.check("Ibuprofen", [], ["aspirin"])
+    assert r["warnings"] and r["warnings"][0]["type"] == "allergy"

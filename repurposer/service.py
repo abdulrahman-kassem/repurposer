@@ -89,8 +89,12 @@ def assess(inputs, per_condition: int = 5, max_conditions: int = 3) -> dict:
             return {"error": str(e)}
         res = dict(res)
         res["results"] = [dict(r) for r in res["results"]]
-        for r in res["results"]:
-            r["safety"] = safety.check(r["name"], inputs.medications, inputs.allergies)
+        with TPE(max_workers=6) as pool:
+            checks = list(pool.map(
+                lambda r: safety.check(r["name"], inputs.medications, inputs.allergies),
+                res["results"]))
+        for r, chk in zip(res["results"], checks):
+            r["safety"] = chk
         return res
 
     with TPE(max_workers=3) as ex:
@@ -98,6 +102,11 @@ def assess(inputs, per_condition: int = 5, max_conditions: int = 3) -> dict:
     for c, r in zip(conds, runs):
         c["repurposing"] = r
     base["conditions"] = conds
+    base["medication_checks"] = {
+        "medications": list(inputs.medications),
+        "allergies": list(inputs.allergies),
+        "warnings": safety.check_own(inputs.medications, inputs.allergies),
+    }
     base["disclaimer"] = {"en": DISCLAIMER_EN, "ar": DISCLAIMER_AR}
     base["sources"] = ["Open Targets Platform", "ChEMBL (via Open Targets)", "PubMed (NCBI E-utilities)", "openFDA drug labels"]
     return base

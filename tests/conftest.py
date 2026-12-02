@@ -14,9 +14,10 @@ def make_bundle():
         return {"score": score, "target": {"id": tid, "approvedSymbol": sym, "approvedName": sym + " protein",
                 "drugAndClinicalCandidates": {"count": len(drugs), "rows": drugs}}}
 
-    def cand(did, name, stage, diseases, moa="X inhibitor"):
+    def cand(did, name, stage, diseases, moa="X inhibitor", indications=()):
         return {"maxClinicalStage": stage, "drug": {"id": did, "name": name, "drugType": "Small molecule",
-                "maximumClinicalStage": stage, "mechanismsOfAction": {"rows": [{"mechanismOfAction": moa, "actionType": "INHIBITOR"}]}},
+                "maximumClinicalStage": stage, "mechanismsOfAction": {"rows": [{"mechanismOfAction": moa, "actionType": "INHIBITOR"}]},
+                "indications": {"rows": [{"disease": {"id": i, "name": n}} for i, n in indications]}},
                 "diseases": [{"disease": {"id": i, "name": n}} for i, n in diseases]}
 
     return {
@@ -26,7 +27,9 @@ def make_bundle():
         "associatedTargets": {"count": 3, "rows": [
             target("ENSG1", "AAA", 0.9, [cand("CHEMBL1", "ALPHADRUG HYDROCHLORIDE", "APPROVAL", [("D1", "asthma")]),
                                          cand("CHEMBL2", "ALPHADRUG", "PHASE_1", [("D1", "asthma")]),
-                                         cand("CHEMBL3", "TESTED", "PHASE_2", [("MONDO_1", "test disease")])]),
+                                         cand("CHEMBL3", "TESTED", "PHASE_2", [("MONDO_1", "test disease")]),
+                                         cand("CHEMBL6", "INDICATED", "APPROVAL", [], indications=[("MONDO_1", "test disease")]),
+                                         cand("CHEMBL7", "NOIND", "APPROVAL", [])]),
             target("ENSG2", "BBB", 0.6, [cand("CHEMBL1", "ALPHADRUG HYDROCHLORIDE", "APPROVAL", [("D1", "asthma")]),
                                          cand("CHEMBL4", "SUBTYPE DRUG", "PHASE_3", [("MONDO_2", "test subtype")]),
                                          cand("CHEMBL5", "EARLY", "PHASE_1", [("D9", "gout")])]),

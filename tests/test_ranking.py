@@ -40,3 +40,29 @@ def test_reason_is_bilingual_and_factual():
 def test_stage_weight_unknown_defaults_low():
     assert ranking.stage_weight("SOMETHING") == 0.1
     assert ranking.stage_weight("APPROVAL") == 1.0
+
+
+def test_drug_level_indications_mark_already_tested():
+    out = {c["name"]: c for c in ranking.build_candidates(make_bundle())}
+    # only the drug's own indication list says so, not the per-target candidate rows
+    assert out["Indicated"]["already_tested"]
+    assert out["Indicated"]["tested_stage"] is None
+    assert "already approved or in trials" in out["Indicated"]["reason"]["en"]
+
+
+def test_no_indication_data_is_flagged_and_sorted_last_at_equal_score():
+    out = ranking.build_candidates(make_bundle())
+    by_name = {c["name"]: c for c in out}
+    assert by_name["Noind"]["has_indication_data"] is False
+    assert by_name["Alphadrug"]["has_indication_data"] is True
+    assert "for other conditions" not in by_name["Noind"]["reason"]["en"]
+    assert "target-level signal" in by_name["Noind"]["reason"]["en"]
+    names = [c["name"] for c in out]
+    assert names.index("Indicated") < names.index("Noind")
+
+
+def test_salt_endings_merge_into_the_base_drug():
+    assert ranking.base_name("Lapatinib Ditosylate") == "Lapatinib"
+    assert ranking.base_name("Nintedanib Esylate") == "Nintedanib"
+    assert ranking.base_name("Mitiglinide Calcium Dihydrate") == "Mitiglinide"
+    assert ranking.base_name("Insulin Zinc Susp Recombinant Human") == "Insulin Zinc Susp Recombinant Human"

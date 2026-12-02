@@ -25,6 +25,7 @@ query($id:String!, $n:Int!){
               drug{
                 id name drugType maximumClinicalStage
                 mechanismsOfAction{rows{mechanismOfAction actionType}}
+                indications{ rows{ disease{ id name } } }
               }
               diseases{disease{id name}}
             }

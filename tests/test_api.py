@@ -85,3 +85,11 @@ def test_assess_rejects_empty_and_unknown():
 def test_symptom_list():
     data = client.get("/api/symptoms").json()
     assert any(s["key"] == "fever" and s["ar"] for s in data)
+
+
+def test_assess_reports_the_own_medication_check():
+    body = {"age": 40, "symptoms": ["fatigue"], "medications": ["ibuprofen"], "allergies": ["aspirin"]}
+    r = client.post("/api/assess", json=body).json()
+    mc = r["medication_checks"]
+    assert mc["medications"] == ["ibuprofen"] and mc["allergies"] == ["aspirin"]
+    assert mc["warnings"] == []

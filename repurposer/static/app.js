@@ -16,6 +16,7 @@ const T = {
     sources: "Data: Open Targets Platform · ChEMBL · PubMed (NCBI) · openFDA drug labels",
     searchedAs: "Searched as", targets: "targets scanned", leads: "new leads", cands: "candidate drugs",
     score: "Lead score", scoreHint: "heuristic 0 to 1", newFor: "No clinical record for this disease", testedFor: "Already tested for this disease",
+    noInd: "No indication data", ownWarn: "Your own medicines and allergies", ownOk: "Checked your medicines ({m}) against your allergies ({a}) in the FDA labels: no matches.",
     papers: "papers on PubMed", noPapers: "no PubMed co-mention", otherInd: "Studied for", acts: "Acts on", also: "Also listed as",
     ot: "Open Targets", chembl: "ChEMBL", pubmed: "PubMed", dailymed: "FDA label",
     none: "No candidates found for this disease.", err: "Something went wrong", didYouMean: "Related diseases",
@@ -49,6 +50,7 @@ const T = {
     sources: "المصادر: Open Targets Platform · ChEMBL · PubMed (NCBI) · نشرات أدوية openFDA",
     searchedAs: "تم البحث عن", targets: "هدف تم فحصه", leads: "فكرة جديدة", cands: "دواء مرشح",
     score: "درجة الفكرة", scoreHint: "تقدير من 0 إلى 1", newFor: "لا يوجد سجل سريري لهذا المرض", testedFor: "سبق اختباره لهذا المرض",
+    noInd: "لا توجد بيانات دواعٍ", ownWarn: "أدويتك وحساسيتك", ownOk: "فُحصت أدويتك ({m}) مقابل حساسيتك ({a}) في نشرات FDA: لا يوجد تطابق.",
     papers: "بحث في PubMed", noPapers: "لا ذكر مشترك في PubMed", otherInd: "يُدرس لـ", acts: "يعمل على", also: "يظهر أيضاً باسم",
     ot: "Open Targets", chembl: "ChEMBL", pubmed: "PubMed", dailymed: "نشرة FDA",
     none: "لا توجد أدوية مرشحة لهذا المرض.", err: "حدث خطأ", didYouMean: "أمراض مرتبطة",
@@ -142,7 +144,7 @@ function candidate(c, i) {
   return `<article class="card cand" style="animation-delay:${Math.min(i, 8) * 70}ms">
     <div class="cand-top"><div class="title"><div class="rank">${i + 1}</div><div><h3>${esc(c.name)}</h3>
       <div class="meta"><span class="badge ${approved ? "ok" : ""}">${esc(stage)}</span><span class="badge">${esc(drugType(c.drug_type))}</span><span class="badge ${c.evidence === "strong" ? "ok" : ""}">${esc(L.ev[c.evidence])}</span>
-      <span class="badge ${c.already_tested ? "tested" : "new"}">${esc(c.already_tested ? L.testedFor : L.newFor)}</span></div></div></div>
+      <span class="badge ${c.already_tested ? "tested" : c.has_indication_data === false ? "nodata" : "new"}">${esc(c.already_tested ? L.testedFor : c.has_indication_data === false ? L.noInd : L.newFor)}</span></div></div></div>
       ${ring}</div>
     <p class="reason">${esc(c.reason[lang])}</p>
     <div class="tlabel">${esc(L.acts)}</div><div class="tbars">${targets}</div>
@@ -175,6 +177,13 @@ function renderAssess(r) {
   let h = `<div class="banner ${r.urgency}" role="alert"><h3>${esc(head)}</h3>${r.urgency === "emergency" ? `<div>${esc(L.emergencyHelp)}</div>` : ""}
     ${flags.length ? `<ul>${flags.map((f) => `<li>${esc(f[lang])}</li>`).join("")}</ul>` : ""}</div>`;
   if (notes.length || r.bmi || r.child_note) h += `<div class="edu">${notes.map((f) => esc(f[lang])).join(" · ")}${r.child_note ? "<br>" + esc(L.childNote) : ""}</div>`;
+  const mc = r.medication_checks;
+  if (mc && (mc.medications.length || mc.allergies.length)) {
+    const w = mc.warnings || [];
+    h += w.length
+      ? `<div class="warn"><b>${esc(L.ownWarn)}</b>${w.map((x) => `<small>${esc(L.lbl[x.type] || x.type)}: ${esc(x.drug)} + ${esc(x.term)}: ${esc(x.snippet)}</small>`).join("")}</div>`
+      : `<div class="okcheck">${esc(L.ownOk.replace("{m}", mc.medications.join(", ") || "-").replace("{a}", mc.allergies.join(", ") || "-"))}</div>`;
+  }
   h += `<h2 style="margin:22px 0 8px">${esc(L.possible)}</h2><div class="edu">${esc(L.eduNote)}</div>`;
   if (!r.conditions.length) h += `<div class="card summary">${esc(L.noCond)}</div>`;
   r.conditions.forEach((c) => {
