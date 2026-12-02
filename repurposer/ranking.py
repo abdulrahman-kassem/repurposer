@@ -129,9 +129,9 @@ AREA_RULES = [
     ("infection", r"infect|bacterial|viral|hiv|hepatitis [bc]|malaria|tubercul|sepsis|pneumonia|influenza|covid|fungal|parasit|candid|herpes|zoster|meningitis|cellulitis"),
     ("oncology", r"cancer|neoplas|carcinoma|tumou?r|myeloma|leukemia|lymphoma|sarcoma|melanoma|glioblastoma|adenocarcinoma|metasta|myelodysplastic|polycyth"),
     ("immune", r"arthritis|lupus|psorias|crohn|colitis|autoimmun|rheumat|spondyl|scleroderma|myasthenia|vasculitis|sjogren|uveitis|dermatomyositis|transplant|rejection|graft"),
-    ("neuro", r"depress|schizo|bipolar|anxiety|epilep|seizure|migraine|parkinson|alzheimer|dementia|sclerosis|neuropath|insomnia|psychosis|autism|adhd|obsessive|huntington|motor neuron|stroke|pain|neuralgia|restless|vertigo|narcolep"),
+    ("neuro", r"depress|schizo|bipolar|anxiety|epilep|seizure|migraine|parkinson|alzheimer|dementia|sclerosis|neuropath|insomnia|psychosis|autism|adhd|obsessive|huntington|motor neuron|stroke|pain|headache|neuralgia|restless|vertigo|narcolep"),
     ("cardio", r"hypertens|heart|cardiac|angina|arrhythm|atrial|coronary|atheroscler|thrombo|venous|arter|hyperlipid|dyslipid|cholesterol"),
-    ("respiratory", r"asthma|copd|pulmonary|respiratory|bronch|emphysema|cystic fibrosis|apnoea|apnea|rhinitis|sinusitis"),
+    ("respiratory", r"asthma|copd|pulmonary|respiratory|bronch|emphysema|cystic fibrosis|apnoea|apnea|rhinitis|sinusitis|influenza|\bflu\b|common cold|pharyng|tonsill"),
     ("endocrine", r"diabet|obes|thyroid|adrenal|pituitary|metabolic|osteoporos|gout|hyperuric|menopaus|polycystic|fertility|hypogonad|hypercholesterol"),
     ("gi", r"hepat|liver|cirrhos|pancreat|gastr|reflux|ulcer|bowel|constipation|diarrh|ileus|coeliac|celiac|gallstone|cholelith"),
     ("renal", r"renal|kidney|nephro|bladder|prostat|urinary|incontin|erectile"),
@@ -158,6 +158,40 @@ PROCEDURE_ONLY = {
 }
 
 
+# Approved once, then pulled from the market. The databases still carry them at APPROVAL
+# stage, so they surface as leads; no doctor would accept a withdrawn drug as a lead.
+WITHDRAWN = {
+    "cerivastatin", "rofecoxib", "valdecoxib", "troglitazone", "sibutramine", "fenfluramine",
+    "dexfenfluramine", "phenylpropanolamine", "cisapride", "terfenadine", "astemizole",
+    "propoxyphene", "trovafloxacin", "grepafloxacin", "benoxaprofen", "zomepirac", "practolol",
+    "pemoline", "nefazodone",
+}
+
+# Inhaled and topical products. They are real medicines, but for a disease in another area
+# they are only a shared-target coincidence (inhaled steroids for tuberculosis).
+TOPICAL_ONLY = {
+    "beclomethasone", "ciclesonide", "fluticasone", "flunisolide", "mometasone",
+    "triamcinolone acetonide", "fluocinolone acetonide", "amcinonide", "betamethasone benzoate",
+    "betamethasone dipropionate", "betamethasone valerate", "clobetasol", "halobetasol",
+    "desonide", "desoximetasone", "diflorasone", "halcinonide", "prednicarbate",
+    "naphazoline", "oxymetazoline", "xylometazoline", "tetrahydrozoline", "pemirolast",
+    "ketotifen", "cromolyn", "nedocromil",
+}
+TOPICAL_AREAS = {"skin", "respiratory", "eye"}
+
+# Nose and eye decongestants. They sit in the respiratory area, so the area rule above does
+# not catch them for asthma; they are still not a treatment for a lung disease.
+NASAL_TOPICAL = {"naphazoline", "oxymetazoline", "xylometazoline", "tetrahydrozoline"}
+NASAL_DISEASE = re.compile(r"rhinitis|sinus|nasal|congestion|common cold|allerg|conjunctiv", re.I)
+
+# Things that are not repurposing candidates in any useful sense.
+SUBSTANCE_ONLY = {
+    "caffeine", "ethanol", "alcohol", "oxygen", "sodium chloride", "dextrose", "glucose",
+    "water", "purified water", "glycerin", "glycerol", "menthol", "camphor", "talc",
+    "hydrogen peroxide", "povidone-iodine", "iodine", "coal tar",
+}
+
+
 def therapeutic_area(name: str | None) -> str | None:
     low = (name or "").lower()
     for area, rx in _AREA:
@@ -166,13 +200,27 @@ def therapeutic_area(name: str | None) -> str | None:
     return None
 
 
-def _area_factors(name: str, indications: list[str], disease_area: str | None) -> tuple[float, list[str]]:
+def _area_factors(name: str, indications: list[str], disease_area: str | None,
+                  disease_name: str | None = None) -> tuple[float, list[str]]:
     """Small, explainable adjustment for where the drug is already used."""
     factor, notes = 1.0, []
     counts = Counter(a for a in (therapeutic_area(x) for x in indications) if a)
-    if base_name(name or "").strip().lower() in PROCEDURE_ONLY:
+    base = base_name(name or "").strip().lower()
+    if base in PROCEDURE_ONLY:
         factor *= 0.3
         notes.append("procedure")
+    if base in WITHDRAWN:
+        factor *= 0.25
+        notes.append("withdrawn")
+    if base in SUBSTANCE_ONLY:
+        factor *= 0.35
+        notes.append("substance")
+    if base in TOPICAL_ONLY and disease_area not in TOPICAL_AREAS:
+        factor *= 0.5
+        notes.append("topical")
+    if base in NASAL_TOPICAL and not NASAL_DISEASE.search(disease_name or ""):
+        factor *= 0.5
+        notes.append("topical")
     if disease_area and counts:
         top_area = counts.most_common(1)[0][0]
         if top_area == disease_area:
@@ -270,7 +318,7 @@ def build_candidates(bundle: dict) -> list[dict]:
         for n in e["indication_names"]:
             if n not in indications:
                 indications.append(n)
-        area_factor, class_notes = _area_factors(e["name"], indications, disease_area)
+        area_factor, class_notes = _area_factors(e["name"], indications, disease_area, disease_name)
         out.append({
             "drug_id": e["drug_id"],
             "name": e["name"],
@@ -297,6 +345,7 @@ def build_candidates(bundle: dict) -> list[dict]:
     # below equally scored drugs that we know something about.
     out = _merge_salts(out)
     out.sort(key=lambda x: (-x["score"], not x["has_indication_data"], x["name"]))
+    out = _diversify(out)
     for c in out:
         c["reason"] = explain(c)
     return out
@@ -343,6 +392,24 @@ def _merge_salts(sorted_cands: list[dict]) -> list[dict]:
         c["name"] = base_name(c["name"])
         seen[key] = c
     return list(seen.values())
+
+
+def _diversify(cands: list[dict], max_per_mech: int = 2) -> list[dict]:
+    """Keep the top of the list from filling up with one mechanism.
+
+    Without this, five inhaled steroids or four phosphodiesterase inhibitors can take the
+    first five places, which reads as one lead repeated rather than five options.
+    """
+    seen: Counter = Counter()
+    kept, pushed = [], []
+    for c in cands:
+        key = ((c["mechanisms"][0] if c["mechanisms"] else "") or c["drug_id"]).lower()
+        if seen[key] >= max_per_mech:
+            pushed.append(c)
+            continue
+        seen[key] += 1
+        kept.append(c)
+    return kept + pushed
 
 
 def explain(c: dict) -> dict:

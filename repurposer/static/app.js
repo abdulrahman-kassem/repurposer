@@ -31,7 +31,8 @@ const T = {
     childNote: "For children under 12 the heart-rate and breathing ranges are child ranges. Blood pressure, sugar and the rest use adult cut-offs.",
     pregNote: "You said you are pregnant. These leads are not checked for pregnancy safety and some drugs are harmful in pregnancy. Ask a doctor or pharmacist before taking anything.",
     noteProc: "Procedure-only drug", noteArea: "Other disease area", noteCancer: "Cancer chemotherapy",
-    noteHint: { procedure: "Used around procedures (numbing, sedation, imaging) rather than as ongoing treatment, so it is ranked much lower.", other_area: "Its approved uses are in a different disease area, so it is ranked lower.", cancer_drug: "A cancer chemotherapy drug, ranked much lower for a disease that is not cancer." },
+    noteWithdrawn: "Withdrawn from the market", noteTopical: "Inhaled or topical only", noteSubstance: "Not a repurposing candidate",
+    noteHint: { procedure: "Used around procedures (numbing, sedation, imaging) rather than as ongoing treatment, so it is ranked much lower.", other_area: "Its approved uses are in a different disease area, so it is ranked lower.", cancer_drug: "A cancer chemotherapy drug, ranked much lower for a disease that is not cancer.", withdrawn: "This medicine was withdrawn from the market after approval, so it is not a usable lead.", topical: "It is an inhaled or topical product, and this disease is elsewhere in the body, so the shared target is a coincidence.", substance: "A simple substance (a stimulant, a sugar, salt water and the like), not a medicine that could be repurposed." },
     lbl: { allergy: "Allergy warning", interaction: "Possible interaction", contraindication: "Label contraindication", duplicate: "Already taking" },
     labelOk: "Checked against the FDA label: no mention of your medications or allergies. This is text matching, not a guarantee.",
     labelNo: "No FDA label found for this name, so medications and allergies were not checked.",
@@ -80,7 +81,8 @@ const T = {
     childNote: "للأطفال أقل من 12 سنة تُستخدم معدلات ضربات القلب والتنفس الخاصة بالأطفال. الضغط والسكر وباقي القيم بحدود البالغين.",
     pregNote: "ذكرت أنك حامل. هذه الأفكار لم تُفحص من حيث السلامة في الحمل، وبعض الأدوية تضر في الحمل. اسأل طبيباً أو صيدلياً قبل تناول أي شيء.",
     noteProc: "دواء يُستخدم في الإجراءات", noteArea: "مجال مرضى مختلف", noteCancer: "علاج كيميائي للسرطان",
-    noteHint: { procedure: "يُستخدم حول الإجراءات الطبية (تخدير أو تصوير) وليس كعلاج مستمر، لذلك رُتّب أقل بكثير.", other_area: "استخداماته المعتمدة في مجال مرضى مختلف، لذلك رُتّب أقل.", cancer_drug: "دواء كيميائي للسرطان، رُتّب أقل بكثير لمرض ليس سرطاناً." },
+    noteWithdrawn: "مسحوب من السوق", noteTopical: "استنشاق أو موضعي فقط", noteSubstance: "ليس مرشحاً لإعادة التوظيف",
+    noteHint: { procedure: "يُستخدم حول الإجراءات الطبية (تخدير أو تصوير) وليس كعلاج مستمر، لذلك رُتّب أقل بكثير.", other_area: "استخداماته المعتمدة في مجال مرضى مختلف، لذلك رُتّب أقل.", cancer_drug: "دواء كيميائي للسرطان، رُتّب أقل بكثير لمرض ليس سرطاناً.", withdrawn: "هذا الدواء سُحب من السوق بعد اعتماده، فهو ليس فرصة قابلة للاستخدام.", topical: "دواء استنشاق أو موضعي، والمرض في مكان آخر من الجسم، فالتقاء الهدف مصادفة.", substance: "مادة بسيطة (منبّه أو سكر أو محلول ملح)، وليست دواءً قابلاً لإعادة التوظيف." },
     lbl: { allergy: "تحذير حساسية", interaction: "تداخل محتمل", contraindication: "مانع استعمال في النشرة", duplicate: "تتناوله بالفعل" },
     labelOk: "تم الفحص مقابل نشرة FDA: لا ذكر لأدويتك أو حساسيتك. هذا مطابقة نصوص وليس ضماناً.",
     labelNo: "لا توجد نشرة FDA لهذا الاسم، لذلك لم تُفحص الأدوية والحساسية.",
@@ -176,7 +178,8 @@ function candidate(c, i) {
   const dmap = { consistent: ["ok", L.dirOk], mixed: ["warnb", L.dirMixed], opposite: ["warnb", L.dirOpp], unverified: ["", L.dirUnk], unknown: ["", L.dirUnk] };
   const [dcls, dtxt] = dmap[dir.status] || ["", ""];
   const dbadge = dir.status ? `<span class="badge ${dcls}" title="${esc(L.dirHint[dir.status] || "")}">${esc(dtxt)}</span>` : "";
-  const noteNames = { procedure: L.noteProc, other_area: L.noteArea, cancer_drug: L.noteCancer };
+  const noteNames = { procedure: L.noteProc, other_area: L.noteArea, cancer_drug: L.noteCancer,
+    withdrawn: L.noteWithdrawn, topical: L.noteTopical, substance: L.noteSubstance };
   const nbadges = (c.class_notes || []).map((k) => noteNames[k] ? `<span class="badge warnb" title="${esc((L.noteHint || {})[k] || "")}">${esc(noteNames[k])}</span>` : "").join("");
   const mechs = (lang === "ar" && c.mechanisms_ar ? c.mechanisms_ar : c.mechanisms || []).slice(0, 2);
   const inds = (lang === "ar" && c.other_indications_ar) || c.other_indications;

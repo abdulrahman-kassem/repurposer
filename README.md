@@ -88,7 +88,7 @@ curl -X POST http://localhost:8000/api/assess -H 'content-type: application/json
 
 ```bash
 pip install pytest
-python -m pytest -q          # 89 offline tests, external APIs mocked
+python -m pytest -q          # 96 offline tests, external APIs mocked
 python -m pytest -m live     # also hits the real public APIs
 ```
 
@@ -131,7 +131,7 @@ MIT
 
 - **Direction of effect.** Each lead is compared with the drugs already used for the disease (Open Targets mechanisms of action). A drug that pushes a target the opposite way (for example an estrogen receptor agonist for breast cancer) is ranked lower and labelled. When the data cannot say, it is labelled "direction unconfirmed".
 - **Arabic.** Disease names use a built-in list. Descriptions and indication lists are machine translated (free public endpoint, best effort, falls back to English). FDA label text stays English.
-- **Cold start.** The free host sleeps when idle. The page shows a waking-up message, and `.github/workflows/keep-warm.yml` pings `/api/health` every 10 minutes. GitHub's scheduler is best effort: it never fired for the first version of that workflow, so the file now has two offset schedules and a manual trigger. When a ping is missed the site still works, it just takes up to a minute to wake.
+- **Cold start.** The free host sleeps after about 15 idle minutes. The page shows a waking-up message while it wakes, and the first visit after a quiet period takes roughly 10-15 seconds. A GitHub Actions cron was tried for keep-warm and never fired a single scheduled run over more than six hours (two offset schedules and a manual trigger, workflow active, `event=schedule` returned zero runs), so the workflow was removed rather than kept as something that promises a ping it never sends. If first-visit speed matters, ping `/api/health` every 10 minutes from an uptime monitor or any machine you control.
 - **Privacy.** No accounts, no database, no logging of what you type (`--no-access-log`). Disease and drug names go to Open Targets, PubMed and openFDA; the Arabic view sends public disease text to a translation service.
 - **Limits.** 30 requests per minute per visitor on the data endpoints. An older cached copy is served if Open Targets is down.
 
