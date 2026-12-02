@@ -1,0 +1,67 @@
+"""Thin client for the public Open Targets Platform GraphQL API."""
+import httpx
+
+from . import config
+
+SEARCH_Q = """
+query($q:String!){search(queryString:$q, entityNames:["disease"], page:{index:0,size:6}){hits{id name description}}}
+"""
+
+DISEASE_Q = """
+query($id:String!, $n:Int!){
+  disease(efoId:$id){
+    id name description ancestors descendants
+    drugAndClinicalCandidates{count rows{maxClinicalStage drug{id name}}}
+    associatedTargets(page:{index:0,size:$n}){
+      count
+      rows{
+        score
+        target{
+          id approvedSymbol approvedName
+          drugAndClinicalCandidates{
+            count
+            rows{
+              maxClinicalStage
+              drug{
+                id name drugType maximumClinicalStage
+                mechanismsOfAction{rows{mechanismOfAction actionType}}
+              }
+              diseases{disease{id name}}
+            }
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
+
+class OpenTargetsError(RuntimeError):
+    pass
+
+
+def _post(query: str, variables: dict, client: httpx.Client | None = None) -> dict:
+    own = client is None
+    client = client or httpx.Client(timeout=config.HTTP_TIMEOUT)
+    try:
+        r = client.post(config.OPENTARGETS_URL, json={"query": query, "variables": variables})
+        r.raise_for_status()
+        body = r.json()
+    except (httpx.HTTPError, ValueError) as e:
+        raise OpenTargetsError(f"Open Targets request failed: {e}") from e
+    finally:
+        if own:
+            client.close()
+    if body.get("errors"):
+        raise OpenTargetsError(body["errors"][0].get("message", "Open Targets error"))
+    return body["data"]
+
+
+def search_diseases(term: str, client=None) -> list[dict]:
+    return _post(SEARCH_Q, {"q": term}, client)["search"]["hits"]
+
+
+def get_disease_bundle(disease_id: str, n_targets: int | None = None, client=None) -> dict | None:
+    data = _post(DISEASE_Q, {"id": disease_id, "n": n_targets or config.TARGETS_TO_SCAN}, client)
+    return data["disease"]

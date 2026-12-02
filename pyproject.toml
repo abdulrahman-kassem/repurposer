@@ -1,0 +1,15 @@
+[project]
+name = "repurposer"
+version = "0.1.0"
+description = "Ranked drug repurposing leads for a disease, from public data"
+requires-python = ">=3.10"
+dependencies = ["fastapi", "uvicorn[standard]", "httpx", "pydantic>=2"]
+[project.optional-dependencies]
+dev = ["pytest"]
+[tool.setuptools]
+packages = ["repurposer"]
+[tool.setuptools.package-data]
+repurposer = ["static/*"]
+[tool.pytest.ini_options]
+markers = ["live: calls real public APIs"]
+addopts = "-m 'not live'"
