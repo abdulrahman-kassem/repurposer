@@ -34,6 +34,91 @@ def stage_label(stage: str | None, lang: str = "en") -> str:
     return ar if lang == "ar" else en
 
 
+ACTIVATING = {"AGONIST", "PARTIAL AGONIST", "ACTIVATOR", "POSITIVE ALLOSTERIC MODULATOR", "STIMULATOR",
+              "OPENER", "INDUCER", "RELEASING AGENT", "POSITIVE MODULATOR", "RNAI ACTIVATOR"}
+INHIBITING = {"INHIBITOR", "ANTAGONIST", "BLOCKER", "NEGATIVE ALLOSTERIC MODULATOR", "INVERSE AGONIST",
+              "NEGATIVE MODULATOR", "DEGRADER", "DISRUPTING AGENT", "ANTISENSE INHIBITOR", "RNAI INHIBITOR",
+              "SEQUESTERING AGENT", "CROSS-LINKING AGENT", "VACCINE ANTIGEN"}
+# How a drug that points the wrong way is treated: the score is multiplied by this.
+DIRECTION_FACTOR = {"consistent": 1.0, "unverified_inh": 0.85, "unverified_act": 0.55,
+                    "unknown": 0.75, "mixed": 0.5, "opposite": 0.2}
+VERB = {"ACT": ("activates", "ينشّط"), "INH": ("blocks or inhibits", "يثبّط أو يحجب")}
+
+
+def action_class(action_type: str | None) -> str | None:
+    """'ACT' (turns a target up), 'INH' (turns it down) or None (unclear, e.g. modulator)."""
+    a = (action_type or "").upper().strip()
+    if a in ACTIVATING:
+        return "ACT"
+    if a in INHIBITING:
+        return "INH"
+    return None
+
+
+def _mech_rows(drug: dict) -> list[dict]:
+    return ((drug or {}).get("mechanismsOfAction") or {}).get("rows") or []
+
+
+def disease_direction_reference(bundle: dict) -> dict[str, dict[str, float]]:
+    """For each target, how the disease's own drugs act on it.
+
+    Drugs already approved or in trials for the disease show which way of
+    changing a target helps. Example: asthma has many beta-2 agonists, so
+    activating ADRB2 is the validated direction there, while for breast cancer
+    the estrogen receptor is blocked, not activated.
+    """
+    ref: dict[str, dict[str, float]] = {}
+    for row in (bundle.get("drugAndClinicalCandidates") or {}).get("rows", []):
+        w = stage_weight(row.get("maxClinicalStage"))
+        if w < 0.3:
+            continue
+        for m in _mech_rows(row.get("drug")):
+            cls = action_class(m.get("actionType"))
+            if not cls:
+                continue
+            for t in m.get("targets") or []:
+                d = ref.setdefault(t["id"], {"ACT": 0.0, "INH": 0.0})
+                d[cls] += w
+    return ref
+
+
+def judge_direction(cand_actions: dict[str, set], ref: dict, targets: list[dict]) -> dict:
+    """Compare how a candidate drug acts on each linked target with the disease's own drugs."""
+    edges = []
+    for t in targets:
+        classes = {action_class(a) for a in cand_actions.get(t["id"], set())} - {None}
+        r = ref.get(t["id"])
+        if not classes:
+            edges.append({"symbol": t["symbol"], "status": "unknown", "drug": None, "disease": None})
+            continue
+        cls = "ACT" if "ACT" in classes and "INH" not in classes else "INH" if "INH" in classes and "ACT" not in classes else sorted(classes)[0]
+        if not r or (r["ACT"] + r["INH"]) == 0:
+            edges.append({"symbol": t["symbol"], "status": "unverified", "drug": cls, "disease": None})
+            continue
+        total = r["ACT"] + r["INH"]
+        share = r[cls] / total  # how much of the disease's own drug activity on this target points the same way
+        dom = "ACT" if r["ACT"] >= r["INH"] else "INH"
+        st = "consistent" if share >= 0.6 else "mixed" if share >= 0.2 else "opposite"
+        edges.append({"symbol": t["symbol"], "status": st, "drug": cls, "disease": dom})
+    statuses = {e["status"] for e in edges}
+    if "consistent" in statuses:
+        status = "consistent"
+    elif "mixed" in statuses:
+        status = "mixed"
+    elif "opposite" in statuses:
+        status = "opposite"
+    elif "unverified" in statuses:
+        status = "unverified"
+    else:
+        status = "unknown"
+    focus = next((e for e in edges if e["status"] == status and (status != "unknown")), edges[0] if edges else None)
+    if status == "unverified":
+        factor = DIRECTION_FACTOR["unverified_act" if focus["drug"] == "ACT" else "unverified_inh"]
+    else:
+        factor = DIRECTION_FACTOR[status]
+    return {"status": status, "factor": factor, "edges": edges[:5], "focus": focus}
+
+
 def _clean_name(name: str) -> str:
     return name.title() if name.isupper() else name
 
@@ -64,7 +149,13 @@ def build_candidates(bundle: dict) -> list[dict]:
                 "tested_here": False,
                 "tested_broader": None,
                 "indication_here": False,
+                "actions": {},
             })
+            rows_m = _mech_rows(d)
+            for m in rows_m:
+                tids = [x["id"] for x in (m.get("targets") or [])] or [t["id"]]
+                if t["id"] in tids:
+                    entry["actions"].setdefault(t["id"], set()).add(m.get("actionType"))
             entry["targets"][t["id"]] = {
                 "id": t["id"], "symbol": t["approvedSymbol"], "name": t["approvedName"],
                 "association": round(trow["score"], 3),
@@ -94,6 +185,7 @@ def build_candidates(bundle: dict) -> list[dict]:
                 if dd["name"] not in entry["indication_names"]:
                     entry["indication_names"].append(dd["name"])
 
+    ref = disease_direction_reference(bundle)
     out = []
     for e in drugs.values():
         targets = sorted(e["targets"].values(), key=lambda x: -x["association"])
@@ -101,6 +193,7 @@ def build_candidates(bundle: dict) -> list[dict]:
         # strongest linked target, with a small bonus (max +20%) for each extra independent target
         assoc = best if len(targets) == 1 else min(1.0, best * (1 + 0.1 * min(len(targets) - 1, 2)))
         w = stage_weight(e["max_stage"])
+        direction = judge_direction(e["actions"], ref, targets)
         already = (e["drug_id"] in tested or e["tested_here"] or e["indication_here"]
                    or bool(e["tested_broader"]))
         indications = list(e["other_indications"])
@@ -120,7 +213,8 @@ def build_candidates(bundle: dict) -> list[dict]:
             "already_tested": already,
             "tested_stage": tested.get(e["drug_id"]),
             "tested_broader": e["tested_broader"],
-            "score": round(assoc * w, 3),
+            "direction": direction,
+            "score": round(assoc * w * direction["factor"], 3),
             "association": round(assoc, 3),
             "evidence": "strong" if best >= 0.75 else "moderate" if best >= 0.5 else "weak",
             "chembl_url": f"https://www.ebi.ac.uk/chembl/compound_report_card/{e['drug_id']}/",
@@ -209,4 +303,24 @@ def explain(c: dict) -> dict:
     else:
         ar += (" لا تُسجّل Open Targets أي دواعٍ استعمال له، لذلك هذه إشارة على مستوى الهدف فقط، "
                "وليست فرصة إعادة توظيف.")
+    dn = c.get("direction") or {}
+    f = dn.get("focus")
+    if f and dn.get("status") == "opposite":
+        en += (f" Caution: it {VERB[f['drug']][0]} {f['symbol']}, but the drugs already used for this disease "
+               f"{VERB[f['disease']][0]} it. The direction looks wrong, so it is ranked lower.")
+        ar += (f" تنبيه: هو {VERB[f['drug']][1]} {f['symbol']}، بينما الأدوية المستخدمة فعلاً لهذا المرض "
+               f"{VERB[f['disease']][1]} نفس الهدف. الاتجاه يبدو عكسياً، لذلك رُتّب أقل.")
+    elif f and dn.get("status") == "consistent":
+        en += f" Its direction matches: it {VERB[f['drug']][0]} {f['symbol']}, as drugs already used for this disease do."
+        ar += f" اتجاه تأثيره متوافق: هو {VERB[f['drug']][1]} {f['symbol']} مثل الأدوية المستخدمة فعلاً لهذا المرض."
+    elif f and dn.get("status") == "mixed":
+        en += (f" Direction is mixed: it {VERB[f['drug']][0]} {f['symbol']}, and drugs used for this disease "
+               "act on that target both ways, so it is ranked lower.")
+        ar += (f" الاتجاه مختلط: هو {VERB[f['drug']][1]} {f['symbol']}، والأدوية المستخدمة لهذا المرض "
+               "تؤثر على هذا الهدف في الاتجاهين، لذلك رُتّب أقل.")
+    elif f and dn.get("status") == "unverified":
+        en += (f" Direction not confirmed: it {VERB[f['drug']][0]} {f['symbol']}, and no drug used for this disease "
+               "shows which way helps.")
+        ar += (f" الاتجاه غير مؤكد: هو {VERB[f['drug']][1]} {f['symbol']}، ولا يوجد دواء مستخدم لهذا المرض "
+               "يبيّن أي اتجاه ينفع.")
     return {"en": en, "ar": ar}

@@ -1,4 +1,6 @@
 """Thin client for the public Open Targets Platform GraphQL API."""
+import time
+
 import httpx
 
 from . import config
@@ -11,7 +13,7 @@ DISEASE_Q = """
 query($id:String!, $n:Int!){
   disease(efoId:$id){
     id name description ancestors descendants
-    drugAndClinicalCandidates{count rows{maxClinicalStage drug{id name}}}
+    drugAndClinicalCandidates{count rows{maxClinicalStage drug{id name mechanismsOfAction{rows{actionType targets{id}}}}}}
     associatedTargets(page:{index:0,size:$n}){
       count
       rows{
@@ -24,7 +26,7 @@ query($id:String!, $n:Int!){
               maxClinicalStage
               drug{
                 id name drugType maximumClinicalStage
-                mechanismsOfAction{rows{mechanismOfAction actionType}}
+                mechanismsOfAction{rows{mechanismOfAction actionType targets{id}}}
                 indications{ rows{ disease{ id name } } }
               }
               diseases{disease{id name}}
@@ -45,12 +47,19 @@ class OpenTargetsError(RuntimeError):
 def _post(query: str, variables: dict, client: httpx.Client | None = None) -> dict:
     own = client is None
     client = client or httpx.Client(timeout=config.HTTP_TIMEOUT)
+    last: Exception | None = None
     try:
-        r = client.post(config.OPENTARGETS_URL, json={"query": query, "variables": variables})
-        r.raise_for_status()
-        body = r.json()
-    except (httpx.HTTPError, ValueError) as e:
-        raise OpenTargetsError(f"Open Targets request failed: {e}") from e
+        for attempt in range(2):  # one retry: the public API sometimes drops a request
+            try:
+                r = client.post(config.OPENTARGETS_URL, json={"query": query, "variables": variables})
+                r.raise_for_status()
+                body = r.json()
+                break
+            except (httpx.HTTPError, ValueError) as e:
+                last = e
+                time.sleep(0.6)
+        else:
+            raise OpenTargetsError(f"Open Targets request failed: {last}") from last
     finally:
         if own:
             client.close()

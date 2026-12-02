@@ -1,0 +1,12 @@
+name: Keep warm
+# The free Render host sleeps after about 15 idle minutes. Pinging it every 10 minutes keeps the
+# first visit fast. GitHub runs this for free on public repos.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 90 --retry 2 https://repurposer-5906.onrender.com/api/health

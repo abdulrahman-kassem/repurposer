@@ -118,3 +118,13 @@ def to_english(query: str):
         if key == n2 or re.sub(r"^(مرض|داء|ال)\s*", "", key) == n2:
             return val
     return None
+
+
+_REVERSE: dict[str, str] = {}
+for _ar, _en in DISEASES_AR.items():  # first (shortest, most common) Arabic name per English term wins
+    _REVERSE.setdefault(_en.lower(), _ar)
+
+
+def name_to_arabic(english: str):
+    """Arabic name for an English disease term from the built-in list, or None."""
+    return _REVERSE.get((english or "").strip().lower())

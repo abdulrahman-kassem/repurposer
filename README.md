@@ -111,3 +111,12 @@ tests/
 ## License
 
 MIT
+
+
+## v2 notes
+
+- **Direction of effect.** Each lead is compared with the drugs already used for the disease (Open Targets mechanisms of action). A drug that pushes a target the opposite way (for example an estrogen receptor agonist for breast cancer) is ranked lower and labelled. When the data cannot say, it is labelled "direction unconfirmed".
+- **Arabic.** Disease names use a built-in list. Descriptions and indication lists are machine translated (free public endpoint, best effort, falls back to English). FDA label text stays English.
+- **Cold start.** The free host sleeps when idle. The page shows a waking-up message, and `.github/workflows/keep-warm.yml` pings `/api/health` every 10 minutes.
+- **Privacy.** No accounts, no database, no logging of what you type (`--no-access-log`). Disease and drug names go to Open Targets, PubMed and openFDA; the Arabic view sends public disease text to a translation service.
+- **Limits.** 30 requests per minute per visitor on the data endpoints. An older cached copy is served if Open Targets is down.

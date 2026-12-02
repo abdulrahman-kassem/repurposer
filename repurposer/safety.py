@@ -15,12 +15,15 @@ _label_cache: dict[str, dict | None] = {}
 
 
 def fetch_label(drug: str, client: httpx.Client | None = None) -> dict | None:
-    key = drug.lower()
+    key = drug.lower().replace('"', " ").replace("\\", " ").strip()
+    if not key:
+        return None
     if key in _label_cache:
         return _label_cache[key]
     own = client is None
     client = client or httpx.Client(timeout=config.HTTP_TIMEOUT)
     label = None
+    cacheable = True
     try:
         r = client.get(OPENFDA_URL, params={"search": f'openfda.generic_name:"{key}"', "limit": 1})
         if r.status_code == 200:
@@ -33,12 +36,17 @@ def fetch_label(drug: str, client: httpx.Client | None = None) -> dict | None:
                 "warnings": " ".join(res.get("warnings", []) + res.get("warnings_and_cautions", [])),
                 "set_id": res.get("set_id"),
             }
-    except (httpx.HTTPError, KeyError, IndexError, ValueError):
+        elif r.status_code != 404:
+            cacheable = False  # rate limit or outage: do not remember it as "no label"
+    except (httpx.HTTPError, ValueError):
+        label, cacheable = None, False
+    except (KeyError, IndexError):
         label = None
     finally:
         if own:
             client.close()
-    _label_cache[key] = label
+    if cacheable:
+        _label_cache[key] = label
     return label
 
 
