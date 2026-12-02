@@ -48,3 +48,19 @@ def test_warnings_section_is_checked_when_other_sections_are_empty(monkeypatch):
     assert w and w[0]["type"] == "allergy" and w[0]["drug"] == "ibuprofen"
     r = safety.check("Ibuprofen", [], ["aspirin"])
     assert r["warnings"] and r["warnings"][0]["type"] == "allergy"
+
+
+def test_known_dangerous_pairs_between_own_medicines(monkeypatch):
+    monkeypatch.setattr(safety, "fetch_label", lambda drug, client=None: None)
+    w = safety.check_own(["warfarin", "ibuprofen", "clarithromycin"], [])
+    pairs = {frozenset((x["drug"], x["term"])) for x in w}
+    assert frozenset(("warfarin", "ibuprofen")) in pairs
+    assert frozenset(("warfarin", "clarithromycin")) in pairs
+    assert all(x["snippet_ar"] for x in w)
+    assert safety.check_own(["metformin", "paracetamol"], []) == []
+    assert safety.drug_pair_warnings(["sildenafil", "isosorbide mononitrate"])
+
+
+def test_two_nsaids_flagged_but_same_drug_listed_twice_is_not():
+    assert safety.drug_pair_warnings(["ibuprofen", "naproxen"])
+    assert safety.drug_pair_warnings(["Ibuprofen", "ibuprofen"]) == []

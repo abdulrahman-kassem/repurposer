@@ -59,3 +59,13 @@ def test_diabetes_pattern_uses_glucose():
 
 def test_single_vague_symptom_matches_nothing():
     assert triage.assess(Inputs(symptoms=["headache"]))["conditions"] == []
+
+
+def test_infant_and_toddler_fever_are_escalated():
+    from repurposer import triage
+    i = triage.Inputs(age=0, temperature_c=38.6, symptoms=["fever"])
+    assert triage.assess(i)["urgency"] == "emergency"
+    i = triage.Inputs(age=2, temperature_c=39.2, symptoms=["fever"])
+    assert triage.assess(i)["urgency"] == "urgent"
+    i = triage.Inputs(age=30, temperature_c=38.6, symptoms=["fever"])
+    assert triage.assess(i)["urgency"] == "routine"

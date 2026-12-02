@@ -93,3 +93,10 @@ def test_privacy_note_is_in_the_page_and_no_third_party_fonts():
     js = client.get("/static/app.js").text
     assert "nothing you enter is stored" in js
     assert "fonts.googleapis" not in client.get("/").text
+
+
+def test_spelling_help_and_infection_caution():
+    from repurposer import service
+    assert service._closest("diabetis") == "diabetes"
+    assert service._closest("qqqzzzxx") is None
+    assert any(k in "malaria" for k in service._INFECTION)

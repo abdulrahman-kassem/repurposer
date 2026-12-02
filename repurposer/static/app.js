@@ -16,7 +16,7 @@ const T = {
     sources: "Data: Open Targets Platform · ChEMBL · PubMed (NCBI) · openFDA drug labels",
     searchedAs: "Searched as", targets: "targets scanned", leads: "new leads", cands: "candidate drugs",
     score: "Lead score", scoreHint: "heuristic 0 to 1", newFor: "No clinical record for this disease", testedFor: "Already tested for this disease",
-    noInd: "No indication data", ownWarn: "Your own medicines and allergies", ownOk: "Checked your medicines ({m}) against your allergies ({a}) in the FDA labels: no matches.",
+    noInd: "No indication data", ownWarn: "Your own medicines and allergies", ownOk: "Your medicines ({m}) and allergies ({a}): no matches in FDA labels and none of our short list of well-known dangerous pairs. This is not a full interaction check, so ask a pharmacist.",
     papers: "papers on PubMed", noPapers: "no PubMed co-mention", otherInd: "Studied for", acts: "Acts on", also: "Also listed as",
     ot: "Open Targets", chembl: "ChEMBL", pubmed: "PubMed", dailymed: "FDA label",
     none: "No candidates found for this disease.", err: "Something went wrong", didYouMean: "Related diseases",
@@ -62,7 +62,7 @@ const T = {
     sources: "المصادر: Open Targets Platform · ChEMBL · PubMed (NCBI) · نشرات أدوية openFDA",
     searchedAs: "تم البحث عن", targets: "هدف تم فحصه", leads: "فكرة جديدة", cands: "دواء مرشح",
     score: "درجة الفكرة", scoreHint: "تقدير من 0 إلى 1", newFor: "لا يوجد سجل سريري لهذا المرض", testedFor: "سبق اختباره لهذا المرض",
-    noInd: "لا توجد بيانات دواعٍ", ownWarn: "أدويتك وحساسيتك", ownOk: "فُحصت أدويتك ({m}) مقابل حساسيتك ({a}) في نشرات FDA: لا يوجد تطابق.",
+    noInd: "لا توجد بيانات دواعٍ", ownWarn: "أدويتك وحساسيتك", ownOk: "أدويتك ({m}) وحساسيتك ({a}): لا تطابق في نشرات FDA ولا في قائمتنا القصيرة للتداخلات الخطيرة المعروفة. هذا ليس فحص تداخلات كامل، اسأل الصيدلي.",
     papers: "بحث في PubMed", noPapers: "لا ذكر مشترك في PubMed", otherInd: "يُدرس لـ", acts: "يعمل على", also: "يظهر أيضاً باسم",
     ot: "Open Targets", chembl: "ChEMBL", pubmed: "PubMed", dailymed: "نشرة FDA",
     none: "لا توجد أدوية مرشحة لهذا المرض.", err: "حدث خطأ", didYouMean: "أمراض مرتبطة",
@@ -203,7 +203,7 @@ function diseaseBlock(r) {
 
 function renderDisease(r) {
   const L = t();
-  $("#out").innerHTML = (r.stale ? `<div class="edu">${esc(L.stale)}</div>` : "") + diseaseBlock(r) + `<div class="edu">${esc(L.mild)}</div>` +
+  $("#out").innerHTML = (r.stale ? `<div class="edu">${esc(L.stale)}</div>` : "") + (r.caution ? `<div class="warn"><small>${esc(r.caution[lang])}</small></div>` : "") + diseaseBlock(r) + `<div class="edu">${esc(L.mild)}</div>` +
     (r.results.length ? `<div class="list">${r.results.map(candidate).join("")}</div>` : `<div class="card summary">${esc(L.none)}</div>`);
 }
 
@@ -218,7 +218,7 @@ function renderAssess(r) {
   if (mc && (mc.medications.length || mc.allergies.length)) {
     const w = mc.warnings || [];
     h += w.length
-      ? `<div class="warn"><b>${esc(L.ownWarn)}</b>${w.map((x) => `<small>${esc(L.lbl[x.type] || x.type)}: ${esc(x.drug)} + ${esc(x.term)}: ${esc(x.snippet)}</small>`).join("")}</div>`
+      ? `<div class="warn"><b>${esc(L.ownWarn)}</b>${w.map((x) => `<small>${esc(L.lbl[x.type] || x.type)}: ${esc(x.drug)} + ${esc(x.term)}: ${esc(x["snippet_" + lang] || x.snippet)}</small>`).join("")}</div>`
       : `<div class="okcheck">${esc(L.ownOk.replace("{m}", mc.medications.join(", ") || "-").replace("{a}", mc.allergies.join(", ") || "-"))}</div>`;
   }
   h += `<h2 style="margin:22px 0 8px">${esc(L.possible)}</h2><div class="edu">${esc(L.eduNote)}</div>`;

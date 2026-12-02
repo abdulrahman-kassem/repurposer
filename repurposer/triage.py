@@ -147,6 +147,8 @@ def vitals_flags(i: Inputs) -> list[dict]:
     if t is not None:
         if t >= 40: fl.append(_f("emergency", "high_temp", "Temperature of 40 C or more is dangerously high.", "حرارة 40 أو أكثر مرتفعة بشكل خطير.", t))
         elif t >= 39.5: fl.append(_f("urgent", "high_temp", "Very high fever (39.5 C or more).", "حمى مرتفعة جداً (39.5 أو أكثر).", t))
+        elif t >= 38 and i.age is not None and i.age < 1: fl.append(_f("emergency", "infant_fever", "Fever of 38 C or more in a baby needs a doctor right away, especially under 3 months old.", "حمى 38 أو أكثر عند رضيع تحتاج طبيباً فوراً، خاصة تحت 3 شهور.", t))
+        elif t >= 39 and i.age is not None and i.age < 3: fl.append(_f("urgent", "young_child_fever", "A fever of 39 C or more in a child under 3 needs a doctor today.", "حمى 39 أو أكثر عند طفل أقل من 3 سنوات تحتاج طبيباً اليوم.", t))
         elif t >= 38: fl.append(_f("note", "fever", "Fever (38 C or more).", "حمى (38 أو أكثر).", t))
         elif t < 35: fl.append(_f("emergency", "low_temp", "Temperature under 35 C can mean hypothermia.", "حرارة أقل من 35 قد تعني انخفاضاً خطيراً في حرارة الجسم.", t))
     s = i.spo2

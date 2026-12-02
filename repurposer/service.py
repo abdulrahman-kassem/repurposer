@@ -16,6 +16,31 @@ class NotFound(Exception):
     pass
 
 
+_INFECTION = ("malaria", "tuberculosis", "covid", "sars", "hiv", "hepatitis", "influenza", "infection", "sepsis", "pneumonia",
+              "dengue", "cholera", "typhoid", "bilharzia", "schistosom", "leishmania", "leprosy", "ebola", "measles", "syphilis",
+              "gonorrh", "chlamydia", "candidiasis", "toxoplasm", "meningitis", "zika", "rabies", "plague", "anthrax", "mpox", "polio")
+CAUTION_INFECTION = {
+    "en": "This disease is caused by a germ. The leads below come from the human genes linked to the disease, so they mostly point to ways of calming the body's reaction, not to killing the germ. Do not read them as treatments. Real treatment is an anti-infective chosen by a doctor.",
+    "ar": "هذا المرض سببه ميكروب. الأفكار التالية مبنية على جينات الإنسان المرتبطة بالمرض، فهي غالباً تخص تهدئة رد فعل الجسم وليس قتل الميكروب. لا تعتبرها علاجاً. العلاج الحقيقي مضاد للعدوى يحدده الطبيب.",
+}
+
+
+def _closest(term: str) -> str | None:
+    """Spelling help: the nearest known disease name, or None."""
+    import difflib
+    vocab = {v.lower() for v in arabic.DISEASES_AR.values()}
+    try:
+        from . import triage
+        vocab |= {c[2].lower() for c in triage.CONDITIONS.values()}
+    except Exception:
+        pass
+    vocab |= {"diabetes", "asthma", "epilepsy", "migraine", "anemia", "arthritis", "psoriasis", "eczema", "depression", "schizophrenia",
+              "obesity", "osteoporosis", "glaucoma", "hepatitis", "tuberculosis", "malaria", "cirrhosis", "leukemia", "lymphoma",
+              "stroke", "heart failure", "cystic fibrosis", "multiple sclerosis", "lupus", "gout", "anxiety", "bipolar disorder"}
+    m = difflib.get_close_matches(term.lower(), sorted(vocab), n=1, cutoff=0.72)
+    return m[0] if m else None
+
+
 def analyze(query: str, limit: int = 15, include_tested: bool = False, lang: str = "en") -> dict:
     """Disease name -> ranked leads. lang='ar' adds Arabic fields for database text."""
     return translate.localize(_analyze(query, limit, include_tested), lang)
@@ -36,6 +61,11 @@ def _analyze(query: str, limit: int = 15, include_tested: bool = False) -> dict:
     try:
         with httpx.Client(timeout=config.HTTP_TIMEOUT) as client:
             hits = opentargets.search_diseases(english, client)
+            if not hits:
+                fix = _closest(english)
+                if fix and fix.lower() != english.lower():
+                    english = fix
+                    hits = opentargets.search_diseases(english, client)
             if not hits:
                 raise NotFound(f'No disease found for "{english}".')
             bundle = None
@@ -73,6 +103,7 @@ def _analyze(query: str, limit: int = 15, include_tested: bool = False) -> dict:
         "counts": {"candidates_total": len(cands), "new_for_disease": len(new),
                    "direction_flagged": sum(1 for c in new if c["direction"]["status"] in ("opposite", "mixed"))},
         "results": top,
+        **({"caution": CAUTION_INFECTION} if any(k in bundle["name"].lower() for k in _INFECTION) else {}),
         "sources": ["Open Targets Platform", "ChEMBL (via Open Targets)", "PubMed (NCBI E-utilities)"],
         "disclaimer": {"en": DISCLAIMER_EN, "ar": DISCLAIMER_AR},
     }
